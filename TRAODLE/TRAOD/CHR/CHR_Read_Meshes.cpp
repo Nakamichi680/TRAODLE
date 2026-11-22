@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include <map>
+#include <set>
 #include "MATH/math.h"
 #include "TRAOD/CHR/CHR_Functions.h"
 #include "TRAOD/ZONE/ZONE_Functions.h"
@@ -16,6 +17,20 @@ struct CHR_Vertex {
 	bool valid = true;				// Falso se il vertice non ha una bone valida (indice 0xFF, posizione nulla): i triangoli che lo usano vengono scartati
 	vector <Vec3> morph;			// Offset della posizione per ogni target del blend shape (coordinate del mondo), vuoto se assente
 };
+
+
+// Nome originale della mesh dal suo ID (hash del nome), nullptr se non noto
+const char *CHR_MeshName (uint32_t id)
+{
+	struct ENTRY { uint32_t id; const char *name; };
+	static const ENTRY names[] = {
+#include "TRAOD/CHR/CHR_MeshNames.inc"
+	};
+	for (const ENTRY &e : names)
+		if (e.id == id)
+			return e.name;
+	return nullptr;
+}
 
 
 Vec3 TransformVector (const MATRIX &m, float x, float y, float z)		// Solo rotazione (offset dei blend shapes)
@@ -43,8 +58,10 @@ Legge strip ed elementi di una mesh (MESH1 o MESH2) e crea una Mesh per ogni ele
 dello scheletro. I vertici in ingresso sono gia' nella posa di bind (coordinate del mondo).
 Se target_names non e' vuoto i vertici contengono gli offset dei blend shapes, che vengono aggiunti ad ogni Mesh.
 Se parent non e' vuoto le Mesh sono figlie di quel gruppo, senza skinning (MESH2 dei nodi agganciati: vertici locali).
+Ogni Mesh riceve gli attributi per TRAODLI: quelli della mesh del CHR (attributes, chrMeshId = id) piu' chrElement,
+chrMaterial e chrVertices (indice nel CHR di ogni vertice della Mesh: ricostruisce i vertici condivisi ed il loro ordine).
 ------------------------------------------------------------------------------------------------------------------*/
-bool ReadElements (ifstream &chrfile, const vector <CHR_Vertex> &vertices, string basename, string chrname, const CHR_Skeleton &skeleton, const vector <string> &target_names, FBX_EXPORT &FBX, MA_EXPORT &MA, string parent = "")
+bool ReadElements (ifstream &chrfile, const vector <CHR_Vertex> &vertices, string basename, string chrname, const CHR_Skeleton &skeleton, const vector <string> &target_names, const vector <pair <string, int>> &attributes, uint32_t id, FBX_EXPORT &FBX, MA_EXPORT &MA, string parent = "")
 {
 	CHR_MESH_STRIP_HEADER chr_mesh_strip_header;
 	CHR_MESH_ELEMENT_HEADER chr_mesh_element_header;
@@ -110,6 +127,16 @@ bool ReadElements (ifstream &chrfile, const vector <CHR_Vertex> &vertices, strin
 		if (discarded)
 			msg(msg::TGT::FILE_CONS, msg::TYP::WARN) << basename << " element " << el << ": " << discarded << " triangles use vertices without a valid bone. Discarded.";
 		mesh.nV = vertex_array.size();
+		mesh.int_attributes = attributes;
+		mesh.int_attributes.push_back(make_pair(string("chrElement"), (int)el));
+		mesh.int_attributes.push_back(make_pair(string("chrMaterial"), (int)element.Material_Ref));
+		char hex_id[16];
+		snprintf(hex_id, sizeof(hex_id), "0x%08X", id);
+		mesh.string_attributes.push_back(make_pair(string("chrMeshId"), string(hex_id)));
+		stringstream indices;
+		for (unsigned int v = 0; v < vertex_array.size(); v++)
+			indices << (v ? " " : "") << vertex_array[v];
+		mesh.string_attributes.push_back(make_pair(string("chrVertices"), indices.str()));
 
 		// Vertici e skinning: un SkinCluster per ogni bone usata dall'elemento
 		map <unsigned int, unsigned int> cluster_of_bone;
@@ -229,7 +256,10 @@ bool CHR_Read_Meshes (ifstream &chrfile, const CHR_HEADER &chr_header, string ch
 	}
 	stringstream mesh1_name;
 	mesh1_name << chrname << "_MESH1";
-	if (!ReadElements(chrfile, vertices, mesh1_name.str(), chrname, skeleton, no_targets, FBX, MA))
+	vector <pair <string, int>> attributes1;						// Attributi per TRAODLI (vedi ReadElements)
+	attributes1.push_back(make_pair(string("chrMesh"), 0));			// 0 = MESH1, m + 1 = MESH2 m
+	attributes1.push_back(make_pair(string("chrMeshVertices"), (int)chr_mesh1_header.nVertices));
+	if (!ReadElements(chrfile, vertices, mesh1_name.str(), chrname, skeleton, no_targets, attributes1, chr_mesh1_header.ID, FBX, MA))
 	{
 		msg(msg::TGT::FILE_CONS, msg::TYP::ERR) << "Error reading MESH1.";
 		return false;
@@ -239,6 +269,7 @@ bool CHR_Read_Meshes (ifstream &chrfile, const CHR_HEADER &chr_header, string ch
 	chrfile.read(reinterpret_cast<char*>(&chr_mesh2_list.nMeshes2), sizeof(chr_mesh2_list.nMeshes2));
 	msg(msg::TGT::FILE_CONS, msg::TYP::LOG) << "Number of meshes: 1 deformed (" << chr_mesh1_header.nVertices << " vertices) + " << chr_mesh2_list.nMeshes2 << " rigid";
 	map <unsigned int, unsigned int> meshes_per_bone;					// Per numerare le MESH2 collegate alla stessa bone
+	set <string> used_names;											// Nomi gia' dati alle MESH2 (devono essere unici)
 	for (unsigned int m = 0; m < chr_mesh2_list.nMeshes2; m++)
 	{
 		chrfile.read(reinterpret_cast<char*>(&chr_mesh2_header), sizeof(chr_mesh2_header));
@@ -276,7 +307,18 @@ bool CHR_Read_Meshes (ifstream &chrfile, const CHR_HEADER &chr_header, string ch
 		if (attachment)
 			mesh2_name << attachment->group << "_MESH2";
 		else
-			mesh2_name << skeleton.joint_name[chr_mesh2_header.Bone_ref] << "_MESH2_" << meshes_per_bone[chr_mesh2_header.Bone_ref]++;
+		{
+			// Nome originale (stringa dell'exe di cui l'ID e' l'hash); senza nome: bone di appartenenza + numero progressivo delle mesh di quella bone
+			unsigned int numbered = meshes_per_bone[chr_mesh2_header.Bone_ref]++;
+			const char *original = CHR_MeshName(chr_mesh2_header.ID);
+			string name = original ? chrname + "_" + original : "";
+			if (!name.empty() && (find(skeleton.joint_name.begin(), skeleton.joint_name.end(), name) != skeleton.joint_name.end() || used_names.count(name)))
+				name += "_" + to_string(numbered);
+			if (name.empty() || used_names.count(name))
+				name = skeleton.joint_name[chr_mesh2_header.Bone_ref] + "_MESH2_" + to_string(numbered);
+			used_names.insert(name);
+			mesh2_name << name;
+		}
 
 		// Blend shapes: TMT il cui BaseId e' l'ID di questa mesh (stessi vertici nello stesso ordine, vedi TMT_Struct.h)
 		vector <string> target_names;
@@ -299,17 +341,52 @@ bool CHR_Read_Meshes (ifstream &chrfile, const CHR_HEADER &chr_header, string ch
 						if (fabs(w.z) < 1e-5f) w.z = 0;
 						vertices2[v].morph.push_back(w);
 					}
+				// Per TRAODLI: vertici base del TMT diversi dalla MESH2 oltre la quantizzazione (posizione 1/32, normale
+				// normalizzata 0.02; in 68 TMT su 129 fino a 1.17 unita'): differenze nello spazio della bone (CHR_MorphNode)
+				morph->second.base_fix.clear();
+				for (unsigned int v = 0; v < raw2.size(); v++)
+				{
+					const CHR_MESH2_VERTEX &r = raw2[v];
+					const TMT_VERTEX &b = morph->second.base[v];
+					float n[3] = {r.Xn / 127.0f, r.Yn / 127.0f, r.Zn / 127.0f};
+					float l = sqrtf(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+					for (float &c : n)
+						c = l > 0 ? c / l : 0;
+					float d[6] = {b.X - r.X / 16.0f, b.Y - r.Y / 16.0f, b.Z - r.Z / 16.0f, b.Xn - n[0], b.Yn - n[1], b.Zn - n[2]};
+					if (fabsf(d[0]) > 0.035f || fabsf(d[1]) > 0.035f || fabsf(d[2]) > 0.035f || fabsf(d[3]) > 0.02f || fabsf(d[4]) > 0.02f || fabsf(d[5]) > 0.02f)
+						morph->second.base_fix += (morph->second.base_fix.empty() ? "" : " ") + to_string(v) + " " + CHR_Floats(d, 6);
+				}
+				morph->second.BaseId = chr_mesh2_header.ID;
 				morph->second.used = true;
 				morph->second.targets = target_names;
 				msg(msg::TGT::FILE_CONS, msg::TYP::LOG) << "Blend shapes: " << morph->second.name << ".TMT (" << morph->second.nTargets << " targets) applied to " << mesh2_name.str();
 			}
 		}
 		size_t first_mesh = FBX.Geometry.size();
-		if (!ReadElements(chrfile, vertices2, mesh2_name.str(), chrname, skeleton, target_names, FBX, MA, attachment ? attachment->group : ""))
+		vector <pair <string, int>> attributes2;
+		attributes2.push_back(make_pair(string("chrMesh"), (int)m + 1));
+		attributes2.push_back(make_pair(string("chrMeshVertices"), (int)chr_mesh2_header.nVertices));
+		attributes2.push_back(make_pair(string("chrMeshFlags"), (int)chr_mesh2_header.Unknown2));
+		attributes2.push_back(make_pair(string("chrMeshBone"), (int)chr_mesh2_header.Bone_ref));
+		attributes2.push_back(make_pair(string("chrMeshAnim"), chr_mesh2_header.Unknown3));
+		if (!ReadElements(chrfile, vertices2, mesh2_name.str(), chrname, skeleton, target_names, attributes2, chr_mesh2_header.ID, FBX, MA, attachment ? attachment->group : ""))
 		{
 			msg(msg::TGT::FILE_CONS, msg::TYP::ERR) << "Error reading MESH2 " << m << ".";
 			return false;
 		}
+		if (FBX.Geometry.size() == first_mesh)					// MESH2 senza triangoli (ID 0 e 0 vertici in LARA*): per TRAODLI
+			if (Transform *root = CHR_RootGroup(MA, chrname))	// "indice flags ID bone animidx vertici" per ognuna
+			{
+				stringstream empty;
+				empty << m << " " << chr_mesh2_header.Unknown2 << " " << chr_mesh2_header.ID << " " << chr_mesh2_header.Bone_ref << " " << chr_mesh2_header.Unknown3 << " " << chr_mesh2_header.nVertices;
+				vector <pair <string, string>>::iterator a = root->string_attributes.begin();
+				while (a != root->string_attributes.end() && a->first != "chrEmptyMeshes")
+					a++;
+				if (a == root->string_attributes.end())
+					root->string_attributes.push_back(make_pair(string("chrEmptyMeshes"), empty.str()));
+				else
+					a->second += " " + empty.str();
+			}
 		if (!target_names.empty())								// Mesh con il blend shape (per le animazioni facciali)
 			for (size_t g = first_mesh; g < FBX.Geometry.size(); g++)
 				morph->second.meshes.push_back(FBX.Geometry[g].name);

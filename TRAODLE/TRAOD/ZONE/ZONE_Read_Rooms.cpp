@@ -106,7 +106,7 @@ bool ZONE_Read_Rooms (string filename, vector <RoomInfo> RMX_Rooms, FBX_EXPORT &
 		{
 			Mesh element;				// Classe provvisoria contente i valori letti dal file ZONE. Va copiata nell'apposito array FBX e/o MA al termine dell'estrazione
 			stringstream ssname, ssmaterial, ssbbname;
-			ssname << AOD_IO.levelname << "_" << zonename << "_ROOM_" << r_RMX << "_OBJ_" << el;
+			ssname << AOD_IO.levelname << "_" << zonename << "_ROOM_" << r_RMX << "_MESH_" << el;
 			ssbbname << ssname.str() << "_BB";
 			element.name = ssname.str();
 			element.parent = room.name;

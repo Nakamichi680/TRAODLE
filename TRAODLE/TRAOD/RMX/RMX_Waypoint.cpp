@@ -66,6 +66,11 @@ uint32_t RMX_Waypoint (ifstream &rmxfile, string room_name, string layer, ofstre
 	FBX_MA_Waypoint.tZ = wp.pos.z;
 	FBX_MA_Waypoint.scale_flag = true;									// Locator ingrandito per renderlo visibile nella scala dei livelli
 	FBX_MA_Waypoint.sX = FBX_MA_Waypoint.sY = FBX_MA_Waypoint.sZ = 50;
+	RMX_NodeAttributes(FBX_MA_Waypoint, 5, wp.hash);
+	string links;																		// Collegamenti nell'ordine del file
+	for (uint32_t link : wp.links)
+		links += (links.empty() ? "" : "; ") + RMX_HashLabel(link);
+	FBX_MA_Waypoint.string_attributes.push_back(make_pair(string("links"), links));
 	FBX.Locator.push_back(FBX_MA_Waypoint);
 	MA.Locator.push_back(FBX_MA_Waypoint);
 
@@ -76,23 +81,23 @@ uint32_t RMX_Waypoint (ifstream &rmxfile, string room_name, string layer, ofstre
 
 /*------------------------------------------------------------------------------------------------------------------
 Costruisce il grafo dei waypoint di tutto il livello (i collegamenti possono unire waypoint di stanze diverse) e lo
-esporta nel file MA: un gruppo con una curva lineare per ogni arco. I collegamenti sono quasi sempre presenti in
-entrambe le direzioni: ogni coppia viene disegnata una volta sola. Gli archi presenti in una sola direzione vengono
-messi su un layer separato.
+esporta nel file MA: un gruppo con una curva lineare per ogni arco, tutte nello stesso layer. I collegamenti sono
+quasi sempre presenti in entrambe le direzioni; quelli presenti in una sola direzione vengono completati qui (attributo
+"links" dei locator gia' esportati): il gioco li completa da solo al caricamento (mapPathFinder::BindScriptFile: "Needed
+to connect") ma senza assegnare il costo dell'arco inverso, quindi TRAODLI li scrive sempre in entrambi i versi.
 ------------------------------------------------------------------------------------------------------------------*/
-void RMX_Waypoint_Graph (const vector <RMX_WaypointInfo> &waypoints, string layer, string oneway_layer, MA_EXPORT &MA)
+void RMX_Waypoint_Graph (const vector <RMX_WaypointInfo> &waypoints, string layer, MA_EXPORT &MA)
 {
 	map <uint32_t, unsigned int> index;					// Hash -> indice del waypoint (in caso di hash duplicati vale il primo)
 	for (unsigned int w = 0; w < waypoints.size(); w++)
 		if (!index.count(waypoints[w].hash))
 			index[waypoints[w].hash] = w;
 
-	Transform graph_group;
-	graph_group.name = AOD_IO.levelname + "_WAYPOINT_LINKS";
-	MA.Transform.push_back(graph_group);
-
-	set <pair <unsigned int, unsigned int>> edges;
-	unsigned int nOneWay = 0, nSelf = 0, nMissing = 0;
+	vector <vector <uint32_t>> links(waypoints.size());	// Collegamenti completati in entrambe le direzioni
+	vector <unsigned int> added(waypoints.size(), 0);
+	for (unsigned int a = 0; a < waypoints.size(); a++)
+		links[a] = waypoints[a].links;
+	unsigned int nAdded = 0, nSelf = 0, nMissing = 0;
 	for (unsigned int a = 0; a < waypoints.size(); a++)
 		for (unsigned int k = 0; k < waypoints[a].links.size(); k++)
 		{
@@ -109,22 +114,54 @@ void RMX_Waypoint_Graph (const vector <RMX_WaypointInfo> &waypoints, string laye
 				nSelf++;
 				continue;
 			}
+			if (find(links[b].begin(), links[b].end(), waypoints[a].hash) == links[b].end())
+			{
+				links[b].push_back(waypoints[a].hash);			// Il collegamento inverso manca: aggiunto
+				added[b]++;
+				nAdded++;
+			}
+		}
+	for (unsigned int b = 0; b < waypoints.size(); b++)		// Attributo links dei locator con i collegamenti aggiunti
+	{
+		if (!added[b])
+			continue;
+		string text;
+		for (uint32_t link : links[b])
+			text += (text.empty() ? "" : "; ") + RMX_HashLabel(link);
+		for (Locator &loc : MA.Locator)
+			if (loc.name == waypoints[b].name)
+				for (auto &attr : loc.string_attributes)
+					if (attr.first == "links")
+						attr.second = text;
+	}
+
+	Transform graph_group;
+	graph_group.name = AOD_IO.levelname + "_WAYPOINT_LINKS";
+	MA.Transform.push_back(graph_group);
+
+	set <pair <unsigned int, unsigned int>> edges;
+	for (unsigned int a = 0; a < waypoints.size(); a++)
+	{
+		if (links[a].size() > 14)
+			msg(msg::TGT::FILE, msg::TYP::WARN) << waypoints[a].name << " has " << links[a].size() << " links (the file format allows 14).";
+		for (uint32_t link : links[a])
+		{
+			map <uint32_t, unsigned int>::const_iterator it = index.find(link);
+			if (it == index.end() || it->second == a)
+				continue;
+			unsigned int b = it->second;
 			if (!edges.insert(make_pair(min(a, b), max(a, b))).second)		// Arco gia' esportato (collegamento inverso)
 				continue;
-			const vector <uint32_t> &back = waypoints[b].links;
-			bool oneway = find(back.begin(), back.end(), waypoints[a].hash) == back.end();
-			if (oneway)
-				nOneWay++;
-
 			NurbsCurve edge;
 			edge.name = graph_group.name + "_" + waypoints[a].name.substr(AOD_IO.levelname.size() + 1) + "_" + waypoints[b].name.substr(AOD_IO.levelname.size() + 4);
 			edge.parent = graph_group.name;
-			edge.layer = oneway ? oneway_layer : layer;
+			edge.layer = layer;
 			edge.Points.push_back(waypoints[a].pos);
 			edge.Points.push_back(waypoints[b].pos);
 			MA.NurbsCurve.push_back(edge);
 		}
-	msg(msg::TGT::FILE_CONS, msg::TYP::LOG) << "Number of waypoints: " << waypoints.size() << ", links: " << edges.size() << " (" << nOneWay << " one-way)";
+	}
+	msg(msg::TGT::FILE_CONS, msg::TYP::LOG) << "Number of waypoints: " << waypoints.size() << ", links: " << edges.size() << " (" << nAdded << " reverse links added: one-way in the file)";
 	if (nSelf)
 		msg(msg::TGT::FILE, msg::TYP::LOG) << nSelf << " waypoint links to itself skipped.";
 }

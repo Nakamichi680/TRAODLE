@@ -3,6 +3,7 @@
 #include "TRAOD/GMX/GMX_Struct.h"
 #include "TRAOD/GMX/GMX_Functions.h"
 #include "hash_Functions.h"
+#include "AOD_Names.h"
 const char* FILELIST_NAME = "reGMX_filelist";
 const uint8_t key[] = { 0x47, 0x4D, 0x58, 0x52, 0x65, 0x47, 0x4D, 0x58 }; // "GMXReGMX"
 const size_t keyLen = sizeof(key);
@@ -75,6 +76,9 @@ bool Export_GMX ()
 			delete[] buffer;																		// Elimina il buffer
 		}
 	}
+
+	if (hiddenfilefound)		// GMX scritto da TRAODLI: il reGMX_filelist contiene anche tutte le stringhe convertite in hash nei file del livello
+		AOD_AddLevelNames(filenames);
 
 	if (hiddenfilefound)
 		msg(msg::TGT::FILE_CONS, msg::TYP::LOG) << gmx_header.nFiles - 1 << " files found.";

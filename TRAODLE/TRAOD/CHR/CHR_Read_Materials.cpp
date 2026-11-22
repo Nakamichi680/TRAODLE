@@ -25,10 +25,12 @@ bool CHR_Read_Materials (ifstream &chrfile, const CHR_HEADER &chr_header, string
 	// Formato di ogni texture (le textures DXT3 e ARGB hanno il canale alfa, usato per la trasparenza)
 	chrfile.read(reinterpret_cast<char*>(&chr_textures_header.nTextures), sizeof(chr_textures_header.nTextures));
 	vector <uint32_t> texture_format;
+	stringstream texture_info;								// Per TRAODLI: DXT, ColourBumpShadow, Unknown1 e Mips di ogni texture
 	for (unsigned int t = 0; t < chr_textures_header.nTextures && chrfile; t++)
 	{
 		chrfile.read(reinterpret_cast<char*>(&chr_textures_list), sizeof(chr_textures_list));
 		texture_format.push_back(chr_textures_list.DXT);
+		texture_info << (t ? " " : "") << chr_textures_list.DXT << " " << chr_textures_list.ColourBumpShadow << " " << chr_textures_list.Unknown1 << " " << chr_textures_list.Mips;
 		chrfile.seekg(chr_textures_list.RAWsize, ios_base::cur);
 	}
 	if (!chrfile)
@@ -37,6 +39,15 @@ bool CHR_Read_Materials (ifstream &chrfile, const CHR_HEADER &chr_header, string
 		return false;
 	}
 	msg(msg::TGT::FILE_CONS, msg::TYP::LOG) << "Number of materials: " << materials.size();
+	stringstream material_info;								// Per TRAODLI: i 7 campi di ogni materiale
+	for (unsigned int m = 0; m < materials.size(); m++)
+		material_info << (m ? " " : "") << materials[m].TextureMode << " " << materials[m].DoubleSided << " " << materials[m].Unknown1 << " "
+			<< materials[m].DiffuseID << " " << materials[m].ShadowMapID << " " << materials[m].BumpSpecID << " " << materials[m].FurID;
+	if (Transform *root = CHR_RootGroup(MA, chrname))
+	{
+		root->string_attributes.push_back(make_pair(string("chrMaterials"), material_info.str()));
+		root->string_attributes.push_back(make_pair(string("chrTextures"), texture_info.str()));
+	}
 
 	for (unsigned int m = 0; m < materials.size(); m++)
 	{

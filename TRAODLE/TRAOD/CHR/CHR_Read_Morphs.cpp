@@ -233,3 +233,34 @@ vector <BlendShapeAnimation> CHR_Read_FacialAnimations (const CHR_Morph &morph, 
 		msg(msg::TGT::FILE_CONS, msg::TYP::LOG) << "Facial animations: " << anims.size() << " for " << morph.name << ".TMT";
 	return anims;
 }
+
+
+/*------------------------------------------------------------------------------------------------------------------
+Nodo con i dati del TMT applicato al volto che non stanno nel blend shape, per TRAODLI (writer del TMT): transform senza
+geometria con gli attributi
+	tmtName		nome del file TMT (es. "LARA", "LARA_CS_1_22D")
+	tmtId		TMT_HEADER.Id ("0x%08X": hash del nome unico del morph, nome non noto)
+	tmtMesh		TMT_HEADER.BaseId ("0x%08X" = chrMeshId della MESH2 del volto)
+	tmtTargets	numero di target
+	tmtBase		(solo se serve) vertici base diversi dalla MESH2 oltre la quantizzazione: per ognuno indice nella MESH2 e
+				differenze di posizione e normale (6 float, spazio della bone): base del TMT = vertice della mesh + differenza
+Le posizioni dei target sono gli offset del blend shape. Il gioco non legge le normali dei target e le UV del TMT
+(DrawChar_StreamVectors_Morph_Char in TRAOD_P4.exe: posizione = base + somma dei pesi per gli offset, normale della base,
+UV dalla mesh del CHR), che TRAODLI ricalcola.
+------------------------------------------------------------------------------------------------------------------*/
+Transform CHR_MorphNode (const CHR_Morph &morph, string name, string parent)
+{
+	Transform node;
+	node.name = name;
+	node.parent = parent;
+	char id[16];
+	node.string_attributes.push_back(make_pair(string("tmtName"), morph.name));
+	snprintf(id, sizeof(id), "0x%08X", morph.Id);
+	node.string_attributes.push_back(make_pair(string("tmtId"), string(id)));
+	snprintf(id, sizeof(id), "0x%08X", morph.BaseId);
+	node.string_attributes.push_back(make_pair(string("tmtMesh"), string(id)));
+	if (!morph.base_fix.empty())
+		node.string_attributes.push_back(make_pair(string("tmtBase"), morph.base_fix));
+	node.int_attributes.push_back(make_pair(string("tmtTargets"), (int)morph.nTargets));
+	return node;
+}

@@ -14,7 +14,7 @@
 		CBH_RAIL Rails[75]					75 x 20 bytes (offset 16)
 		(padding fino a 16 bytes)
 		CBH_CAMERA Cameras[1000]			1000 x 80 bytes (offset 1520)
-		padding							3200 bytes (offset 81520)
+		padding							400 bytes (offset 81520) [GARBAGE] (totale 81920 bytes)
 
 	VISTA DELLA TELECAMERA [SRC: mathLookAt, chiamata a ogni frame dal ciclo principale con posizione, target e roll
 	della telecamera corrente; vale anche per le telecamere dei filmati, file CAM]

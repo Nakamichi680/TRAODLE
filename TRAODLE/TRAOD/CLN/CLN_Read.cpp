@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include <map>
 #include "FBX/FBX_Classes.h"
 #include "MA/MA_Classes.h"
 #include "TRAOD/CLN/CLN_Struct.h"
@@ -66,6 +67,7 @@ bool CLN_Read (string filename, FBX_EXPORT &FBX, MA_EXPORT &MA)
 		MA.Layer.push_back(octree_layer);				// Layer octree
 
 	vector <string> attribute_list;
+	vector <int> triangle_set(cln_octree.Ptr_TList / 48, 0);					// Set di collisioni di ogni triangolo (dalle TLIST; 0 = sempre attivo)
 
 	// LETTURA COLLISIONI IN BASE ALL'OCTREE ED ESPORTAZIONE IN BOUNDING BOXES OCTREES
 	// Lettura octree
@@ -163,6 +165,8 @@ bool CLN_Read (string filename, FBX_EXPORT &FBX, MA_EXPORT &MA)
 					for (unsigned int i = 0; i < cln_tlist.nIndices; i++)
 					{
 						clnfile.read(reinterpret_cast<char*>(&cln_tlist.Index), sizeof(cln_tlist.Index));
+						if (cln_tlist.Index < triangle_set.size())
+							triangle_set[cln_tlist.Index] = cln_tlist.padding;
 						streamoff old_position = clnfile.tellg();
 						clnfile.seekg(triangle_position + cln_tlist.Index * 48);
 						Vec3 v0, v1, v2;
@@ -193,28 +197,33 @@ bool CLN_Read (string filename, FBX_EXPORT &FBX, MA_EXPORT &MA)
 		}
 	}	
 	
-	// LETTURA INTERA GEOMETRIA DELLE COLLISIONI ED ESPORTAZIONE IN MESH UNICA
+	// LETTURA INTERA GEOMETRIA DELLE COLLISIONI ED ESPORTAZIONE IN UNA MESH PER SET (NOMELIVELLO_CollisionMap_Set<N>)
 	clnfile.seekg(triangle_position);
 
-	// Creazione classe mesh per geometria collisioni
-	stringstream meshname;
-	meshname << AOD_IO.levelname << "_CollisionMap";
-	Mesh cln_mesh;
-	cln_mesh.name = meshname.str();
-	cln_mesh.layer = collisions_layer.name;
-	cln_mesh.nV = cln_octree.Ptr_TList / 16;		// Numero di triangoli x 3
-	cln_mesh.uv_set2_flag = cln_mesh.normals_flag = cln_mesh.tangents_flag = cln_mesh.binormals_flag = cln_mesh.vcolors_flag = cln_mesh.doublesided = false;
-	cln_mesh.multimaterial = true;
-
-	// Ogni ciclo esporta un triangolo
+	std::map <int, Mesh> set_meshes;
 	for (unsigned int i = 0; i < (cln_octree.Ptr_TList / 48); i++)
 	{
+		int set = triangle_set[i];
+		auto found = set_meshes.find(set);
+		if (found == set_meshes.end())
+		{
+			Mesh created;
+			stringstream meshname;
+			meshname << AOD_IO.levelname << "_CollisionMap_Set" << set << "_Mesh";			// Il gruppo del set ha il nome NOMELIVELLO_CollisionMap_Set<N>
+			created.name = meshname.str();
+			created.layer = collisions_layer.name;
+			created.uv_set2_flag = created.normals_flag = created.tangents_flag = created.binormals_flag = created.vcolors_flag = created.doublesided = false;
+			created.multimaterial = true;
+			found = set_meshes.insert(make_pair(set, created)).first;
+		}
+		Mesh &cln_mesh = found->second;
+		unsigned int local = (unsigned int)cln_mesh.Face.size();					// Indice del triangolo nella mesh del suo set
 		Vec3 v1, v2, v3;
 		unsigned int MissingAxis, attribute, composition, mapping, bitattrib;
 		CLN_Get_Triangle(clnfile, v1, v2, v3, MissingAxis, attribute);
-		composition = attribute & 0xFF;					// bits 0–7: Materiale della superficie (legno, pietra, metallo, neve, ecc.)
-		mapping = (attribute >> 8) & 0x3;				// bits 8–9 (2 bits): Tipo di superficie (None, Floor, Ceiling)
-		bitattrib = (attribute >> 10) & 0xFFF;			// bits 10–31 (22 bits): Interazione (morte, scale, parete scalabile, scivolo, ecc.)
+		composition = attribute & 0xFF;					// bits 0-7: Materiale della superficie (legno, pietra, metallo, neve, ecc.)
+		mapping = (attribute >> 8) & 0x3;				// bits 8-9 (2 bits): Tipo di superficie (None, Floor, Ceiling)
+		bitattrib = (attribute >> 10) & 0xFFF;			// bits 10-31 (22 bits): Interazione (morte, scale, parete scalabile, scivolo, ecc.)
 
 		stringstream ssmaterial;
 		string attribute_string = CLN_GetAttributeName(composition, mapping, bitattrib);
@@ -226,12 +235,13 @@ bool CLN_Read (string filename, FBX_EXPORT &FBX, MA_EXPORT &MA)
 		{
 			ObjectGroup temp_group;
 			temp_group.material_name = temp;
-			temp_group.FaceIDs.push_back(i);
+			temp_group.FaceIDs.push_back(local);
 			cln_mesh.Groups.push_back(temp_group);
-			attribute_list.push_back(attribute_string);
 		}
 		else
-			cln_mesh.Groups[distance(cln_mesh.Groups.begin(), it)].FaceIDs.push_back(i);
+			cln_mesh.Groups[distance(cln_mesh.Groups.begin(), it)].FaceIDs.push_back(local);
+		if (find(attribute_list.begin(), attribute_list.end(), attribute_string) == attribute_list.end())
+			attribute_list.push_back(attribute_string);
 
 		// Aggiunta coordinate vertici
 		cln_mesh.X.push_back(v1.x);
@@ -243,7 +253,7 @@ bool CLN_Read (string filename, FBX_EXPORT &FBX, MA_EXPORT &MA)
 		cln_mesh.Z.push_back(v1.z);
 		cln_mesh.Z.push_back(v2.z);
 		cln_mesh.Z.push_back(v3.z);
-		
+
 		// Ottimizzazione UV per evitare texture stretching
 		Vec3 edge1 = v2 - v1;
 		Vec3 edge2 = v3 - v1;
@@ -262,12 +272,22 @@ bool CLN_Read (string filename, FBX_EXPORT &FBX, MA_EXPORT &MA)
 
 		// Aggiunta indici spigoli triangolo
 		Face triangle;
-		triangle.v1 = i * 3;		triangle.v2 = i * 3 + 1;		triangle.v3 = i * 3 + 2;
+		triangle.v1 = local * 3;		triangle.v2 = local * 3 + 1;		triangle.v3 = local * 3 + 2;
 		cln_mesh.Face.push_back(triangle);
 	}
 
-	FBX.Geometry.push_back(cln_mesh);						// Inserimento collisioni nel vettore mesh del file FBX
-	MA.Mesh.push_back(cln_mesh);							// Inserimento collisioni nel vettore mesh del file MA
+	for (auto &entry : set_meshes)
+	{
+		entry.second.nV = (unsigned int)entry.second.X.size();
+		FBX.Geometry.push_back(entry.second);						// Inserimento collisioni (una mesh per set) nel vettore mesh del file FBX
+		Transform set_group;										// Gruppo del set (solo file MA): il PRJ associa l'ID del set a questo gruppo
+		set_group.name = AOD_IO.levelname + "_CollisionMap_Set" + to_string(entry.first);
+		MA.Transform.push_back(set_group);
+		Mesh in_group = entry.second;
+		in_group.parent = set_group.name;
+		MA.Mesh.push_back(in_group);
+	}
+	msg(msg::TGT::FILE, msg::TYP::LOG) << "Collision sets: " << set_meshes.size();
 
 	// Creazione cartella per textures collisioni
 	AOD_IO.folder_temp = AOD_IO.folder_collisions;

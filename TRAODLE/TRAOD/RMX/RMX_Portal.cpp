@@ -2,6 +2,7 @@
 #include "FBX/FBX_Classes.h"
 #include "MA/MA_Classes.h"
 #include "TRAOD/RMX/RMX_Struct.h"
+#include "TRAOD/RMX/RMX_Functions.h"
 #include "Misc_Functions.h"
 
 
@@ -52,6 +53,9 @@ void RMX_Portal (ifstream &rmxfile, string name, string room_name, string layer,
 	stringstream temp;
 	temp << name << "_TO_ROOM_" << rmx_portal.DestRoom;
 	Mesh output = DrawRectangle(temp.str(), room_name, layer, v0, v1, v2, v3, 0x3FD400C7);
+	output.int_attributes.push_back(make_pair(string("rmxType"), 4));							// Portale (non e' un nodo: blocco RMX_PORTAL)
+	output.int_attributes.push_back(make_pair(string("destRoom"), (int)rmx_portal.DestRoom));
+	output.int_attributes.push_back(make_pair(string("portalAxis"), (int)rmx_portal.Unknown4));	// Normale: 0/1 = +-X, 2/3 = +-Y, 4/5 = +-Z
 	FBX.Geometry.push_back(output);						// Inserimento portale nel vettore mesh del file FBX
 	MA.Mesh.push_back(output);							// Inserimento portale nel vettore mesh del file MA	
 }

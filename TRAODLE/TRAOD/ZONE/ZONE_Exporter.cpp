@@ -584,7 +584,7 @@ for (int r=0; r<mesh_header.nRooms; r++)
 
     for (int el=0; el<R_nEL[r]; el++)
         {
-        out << "    Model: " << "9" << r << r << "9" << el << el << ", \"Model::ROOM_" << r << "_OBJ_" << el << "\", \"Mesh\" {\n        Version: 232\n        Properties70:  {\n";
+        out << "    Model: " << "9" << r << r << "9" << el << el << ", \"Model::ROOM_" << r << "_MESH_" << el << "\", \"Mesh\" {\n        Version: 232\n        Properties70:  {\n";
         out << "            P: \"InheritType\", \"enum\", \"\", \"\",1\n            P: \"ScalingMin\", \"Vector3D\", \"Vector\", \"\",1,1,1\n";
         out << "            P: \"DefaultAttributeIndex\", \"int\", \"Integer\", \"\",0\n            P: \"Lcl Translation\", \"Lcl Translation\", \"\", \"A+\",0,0,0\n        }\n";
         out << "        MultiLayer: 0\n        MultiTake: 1\n        Shading: T\n        Culling: \"CullingOff\"\n    }\n";

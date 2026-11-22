@@ -1,82 +1,85 @@
 #include "stdafx.h"
 #include "MA/MA_Classes.h"
+#include "TRAOD/RMX/RMX_Functions.h"
 
 
+/*------------------------------------------------------------------------------------------------------------------
+Lit Rooms dell'acqua (vedi Isolate_duplicated_lights): un'acqua nella lista di piu' stanze e' ripetuta (stesso hash e box).
+Nodi di un'acqua: <nome>_BOX (dati, rmxType 7), _waterpatch. La _BOX principale (centro nel box della
+propria stanza) riceve waterRoomsAuto = "0" e waterRooms (come litRooms delle luci), le _BOX delle copie waterCopyOf; la superficie (_waterpatch) delle
+copie va nel layer <LIVELLO>_duplicated_water, nascosto.
+------------------------------------------------------------------------------------------------------------------*/
 unsigned int Isolate_duplicated_water (MA_EXPORT &MA)
 {
 	unsigned int nDuplicatedWater = 0;
-
-	for (unsigned int p = 0; p < MA.PolyPlane.size(); p++)
+	string duplicated = AOD_IO.levelname + "_duplicated_water";
+	auto IsWater = [&](const Mesh &m)
 	{
-		for (unsigned int i = 0; i < p; i++)
+		if (m.name.size() < 4 || m.name.compare(m.name.size() - 4, 4, "_BOX") != 0 || m.X.empty())
+			return false;
+		for (const pair <string, int> &a : m.int_attributes)
+			if (a.first == "rmxType")
+				return a.second == 7;
+		return false;
+	};
+	auto Box = [](const Mesh &m, float *mn, float *mx)
+	{
+		const vector <float> *v[3] = {&m.X, &m.Y, &m.Z};
+		for (int k = 0; k < 3; k++)
 		{
-			if (MA.PolyPlane[i].name.find("WATER") != string::npos &&
-				MA.PolyPlane[i].tX == MA.PolyPlane[p].tX &&
-				MA.PolyPlane[i].tY == MA.PolyPlane[p].tY &&
-				MA.PolyPlane[i].tZ == MA.PolyPlane[p].tZ &&
-				MA.PolyPlane[i].rX == MA.PolyPlane[p].rX &&
-				MA.PolyPlane[i].rY == MA.PolyPlane[p].rY &&
-				MA.PolyPlane[i].rZ == MA.PolyPlane[p].rZ &&
-				MA.PolyPlane[i].sX == MA.PolyPlane[p].sX &&
-				MA.PolyPlane[i].sY == MA.PolyPlane[p].sY &&
-				MA.PolyPlane[i].sZ == MA.PolyPlane[p].sZ &&
-				MA.PolyPlane[i].rpX == MA.PolyPlane[p].rpX &&
-				MA.PolyPlane[i].rpY == MA.PolyPlane[p].rpY &&
-				MA.PolyPlane[i].rpZ == MA.PolyPlane[p].rpZ &&
-				MA.PolyPlane[i].spX == MA.PolyPlane[p].spX &&
-				MA.PolyPlane[i].spY == MA.PolyPlane[p].spY &&
-				MA.PolyPlane[i].spZ == MA.PolyPlane[p].spZ &&
-				MA.PolyPlane[i].Width == MA.PolyPlane[p].Width &&
-				MA.PolyPlane[i].Height == MA.PolyPlane[p].Height &&
-				MA.PolyPlane[i].Subdiv_Width == MA.PolyPlane[p].Subdiv_Width &&
-				MA.PolyPlane[i].Subdiv_Height == MA.PolyPlane[p].Subdiv_Height)
-			{
-				MA.PolyPlane[p].layer = AOD_IO.levelname;
-				MA.PolyPlane[p].layer.append("_duplicated_water");
-				nDuplicatedWater++;
-				break;
-			}
+			mn[k] = *min_element(v[k]->begin(), v[k]->end());
+			mx[k] = *max_element(v[k]->begin(), v[k]->end());
+		}
+	};
+	vector <bool> done(MA.Mesh.size(), false);
+	for (size_t b = 0; b < MA.Mesh.size(); b++)
+	{
+		if (done[b] || !IsWater(MA.Mesh[b]))
+			continue;
+		string hash = RMX_StringAttribute(MA.Mesh[b].string_attributes, "nodeHash");
+		float bmin[3], bmax[3];
+		Box(MA.Mesh[b], bmin, bmax);
+		vector <size_t> group;
+		vector <string> parents;
+		vector <float> centers;
+		for (size_t i = b; i < MA.Mesh.size(); i++)
+		{
+			if (done[i] || !IsWater(MA.Mesh[i]) || RMX_StringAttribute(MA.Mesh[i].string_attributes, "nodeHash") != hash)
+				continue;
+			float mn[3], mx[3];
+			Box(MA.Mesh[i], mn, mx);
+			if (!equal(mn, mn + 3, bmin) || !equal(mx, mx + 3, bmax))
+				continue;
+			group.push_back(i);
+			done[i] = true;
+			parents.push_back(MA.Mesh[i].parent);
+			for (int k = 0; k < 3; k++)
+				centers.push_back(0.5f * (mn[k] + mx[k]));
+		}
+		string rooms;
+		size_t primary = group[RMX_LitPrimary(parents, centers, rooms)];
+		MA.Mesh[primary].string_attributes.push_back(make_pair(string("waterRoomsAuto"), string("0")));
+		MA.Mesh[primary].string_attributes.push_back(make_pair(string("waterRooms"), rooms));
+		for (size_t i : group)
+		{
+			if (i == primary)
+				continue;
+			MA.Mesh[i].string_attributes.push_back(make_pair(string("waterCopyOf"), MA.Mesh[primary].name));
+			string patch = MA.Mesh[i].name.substr(0, MA.Mesh[i].name.size() - 4) + "_waterpatch";
+			for (PolyPlane &p : MA.PolyPlane)
+				if (p.name == patch)
+					p.layer = duplicated;
+			for (BossWave &w : MA.BossWave)
+				if (w.name == patch)
+					w.layer = duplicated;
+			nDuplicatedWater++;
 		}
 	}
 
-	for (unsigned int b = 0; b < MA.BossWave.size(); b++)
-	{
-		for (unsigned int i = 0; i < b; i++)
-		{
-			if (MA.BossWave[i].name.find("WATER") != string::npos &&
-				MA.BossWave[i].tX == MA.BossWave[b].tX &&
-				MA.BossWave[i].tY == MA.BossWave[b].tY &&
-				MA.BossWave[i].tZ == MA.BossWave[b].tZ &&
-				MA.BossWave[i].rX == MA.BossWave[b].rX &&
-				MA.BossWave[i].rY == MA.BossWave[b].rY &&
-				MA.BossWave[i].rZ == MA.BossWave[b].rZ &&
-				MA.BossWave[i].sX == MA.BossWave[b].sX &&
-				MA.BossWave[i].sY == MA.BossWave[b].sY &&
-				MA.BossWave[i].sZ == MA.BossWave[b].sZ &&
-				MA.BossWave[i].rpX == MA.BossWave[b].rpX &&
-				MA.BossWave[i].rpY == MA.BossWave[b].rpY &&
-				MA.BossWave[i].rpZ == MA.BossWave[b].rpZ &&
-				MA.BossWave[i].spX == MA.BossWave[b].spX &&
-				MA.BossWave[i].spY == MA.BossWave[b].spY &&
-				MA.BossWave[i].spZ == MA.BossWave[b].spZ &&
-				MA.BossWave[i].patchSizeX == MA.BossWave[b].patchSizeX &&
-				MA.BossWave[i].patchSizeZ == MA.BossWave[b].patchSizeZ &&
-				MA.BossWave[i].waveHeight == MA.BossWave[b].waveHeight &&
-				MA.BossWave[i].windSpeed == MA.BossWave[b].windSpeed &&
-				MA.BossWave[i].oceanDepth == MA.BossWave[b].oceanDepth)
-			{
-				MA.BossWave[b].layer = AOD_IO.levelname;
-				MA.BossWave[b].layer.append("_duplicated_water");
-				break;
-			}
-		}
-	}
-
-	if (nDuplicatedWater > 0)						// Aggiunta layer per luci ridondanti
+	if (nDuplicatedWater > 0)						// Aggiunta layer per l'acqua ridondante
 	{
 		Layer templayer;
-		templayer.name = AOD_IO.levelname;
-		templayer.name.append("_duplicated_water");
+		templayer.name = duplicated;
 		templayer.Label_ARGB = 0x207B7BFF;
 		templayer.Visible = false;
 		MA.Layer.push_back(templayer);

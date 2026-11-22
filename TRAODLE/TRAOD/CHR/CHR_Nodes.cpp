@@ -85,6 +85,7 @@ static bool CHR_Read_Nodes (string chrname, CHR_NodeObject &object)
 			return false;
 		string name(length, '\0');
 		chrfile.read(&name[0], length);
+		string raw_name = name;
 		name.resize(strnlen(name.c_str(), length));
 		CHR_NODE_DATA d;
 		if (!chrfile.read(reinterpret_cast<char*>(&d), sizeof(d)))
@@ -93,6 +94,8 @@ static bool CHR_Read_Nodes (string chrname, CHR_NodeObject &object)
 		CHR_Node node;
 		node.name = name;
 		node.flags = d.Flags;
+		node.hash = d.Hash;
+		node.raw_name = raw_name;
 		string upper = name;
 		for (char &c : upper)
 			c = (char)toupper((unsigned char)c);
@@ -417,6 +420,40 @@ bool CHR_Build_NodeObject (const CHR_NodeObject &object, FBX_EXPORT &FBX, MA_EXP
 		Vec3 t, r, s;
 		mathMatrixDecompose(RA, &t, &r, &s);
 		group.rotate_axis = r;
+		group.int_attributes.push_back(make_pair(string("chrNode"), (int)n));			// Dati esatti del nodo per TRAODLI
+		group.int_attributes.push_back(make_pair(string("chrNodeFlags"), (int)node.flags));
+		group.string_attributes.push_back(make_pair(string("chrNodeName"), node.name));
+		char hash[16];
+		snprintf(hash, sizeof(hash), "0x%08X", node.hash);
+		group.string_attributes.push_back(make_pair(string("chrNodeHash"), string(hash)));
+		string canonical = node.name;													// Nome con gli zeri fino a multiplo di 4
+		canonical.resize((node.name.size() + 4) / 4 * 4, '\0');
+		if (node.raw_name != canonical)												// Residui dopo lo 0 o nome senza terminatore
+		{
+			string raw;
+			for (unsigned char c : node.raw_name)
+			{
+				char hex2[4];
+				snprintf(hex2, sizeof(hex2), "%02X", c);
+				raw += hex2;
+			}
+			group.string_attributes.push_back(make_pair(string("chrNodeRaw"), raw));
+		}
+		const float *m = &node.orient.m00;												// Rotate axis come matrice esatta se non e'
+		bool exact_identity = true;														// esattamente l'identita' (14 nodi)
+		for (int i = 0; i < 16; i++)
+		{
+			uint32_t bits;
+			memcpy(&bits, &m[i], 4);
+			exact_identity &= bits == ((i % 5 == 0) ? 0x3F800000u : 0u);
+		}
+		if (!exact_identity)
+		{
+			string text;
+			for (int i = 0; i < 16; i++)
+				text += (i ? " " : "") + MA_Float(m[i]);
+			group.string_attributes.push_back(make_pair(string("rotateOrient"), text));
+		}
 		int first = -1;
 		for (unsigned int m = 0; m < meshes.size() && first < 0; m++)
 			if (mesh_node[m] == (int)n)

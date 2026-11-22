@@ -2,6 +2,7 @@
 #include "FBX/FBX_Classes.h"
 #include "MA/MA_Classes.h"
 #include "TRAOD/RMX/RMX_Struct.h"
+#include "TRAOD/RMX/RMX_Functions.h"
 
 
 void RMX_Light (ifstream &rmxfile, string name, string room_name, string layer, ofstream &out, FBX_EXPORT &FBX, MA_EXPORT &MA)
@@ -16,7 +17,7 @@ void RMX_Light (ifstream &rmxfile, string name, string room_name, string layer, 
 	rmxfile.read(reinterpret_cast<char*>(&rmx_light.Ypos), sizeof(rmx_light.Ypos));						// Posizione Y della luce
 	rmxfile.read(reinterpret_cast<char*>(&rmx_light.Zpos), sizeof(rmx_light.Zpos));						// Posizione Z della luce
 	rmxfile.read(reinterpret_cast<char*>(&rmx_light.Wpos), sizeof(rmx_light.Wpos));						// Posizione W della luce
-	rmxfile.read(rmx_light.null2, sizeof(rmx_light.null2));
+	rmxfile.read(rmx_light.null2, sizeof(rmx_light.null2));							// Rotazione (12 bytes) + Wrot + vel
 	rmxfile.read(reinterpret_cast<char*>(&boh1), sizeof(boh1));	
 	rmxfile.read(reinterpret_cast<char*>(&boh2), sizeof(boh2));
 	rmxfile.read(reinterpret_cast<char*>(&boh3), sizeof(boh3));
@@ -73,6 +74,17 @@ void RMX_Light (ifstream &rmxfile, string name, string room_name, string layer, 
 	FBX_MA_light.Decay_Near_End = rmx_light.extRadius;
 	FBX_MA_light.Decay_Far_Start = rmx_light.intRadius;
 	FBX_MA_light.Decay_Far_End = rmx_light.extRadius;
+	float rotation[3];																	// Rotazione: primi 12 bytes di null2
+	memcpy(rotation, rmx_light.null2, sizeof(rotation));
+	if (rotation[0] != 0 || rotation[1] != 0 || rotation[2] != 0)
+	{
+		FBX_MA_light.rotate_flag = true;
+		FBX_MA_light.rX = rotation[0];	FBX_MA_light.rY = rotation[1];	FBX_MA_light.rZ = rotation[2];
+	}
+	RMX_NodeAttributes(FBX_MA_light, 1, rmx_light.Light_ID);								// Valori esatti per TRAODLI (colore 0-255)
+	float color[3] = {rmx_light.R, rmx_light.G, rmx_light.B};
+	FBX_MA_light.string_attributes.push_back(make_pair(string("lightColor"), RMX_Floats(color, 3)));
+	FBX_MA_light.string_attributes.push_back(make_pair(string("lightRadius"), RMX_Floats(&rmx_light.intRadius, 2)));
 	FBX.Light.push_back(FBX_MA_light);		// Inserimento luce nel vettore delle luci del file FBX
 	MA.Light.push_back(FBX_MA_light);		// Inserimento luce nel vettore delle luci del file MA
 

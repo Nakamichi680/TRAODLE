@@ -19,6 +19,7 @@ void MA_Write_DefaultNodes (MA_EXPORT &MA);
 
 void MA_Write_Transform (unsigned int t, MA_EXPORT &MA);
 void MA_Write_Attributes (stringstream &out, const vector <pair <string, int>> &ints, const vector <pair <string, float>> &floats, const vector <pair <string, string>> &strings);
+string MA_Float (float value);				// Testo esatto di un float (7 cifre se bastano, altrimenti 8-9)
 
 void MA_Write_Mesh (const Mesh& mesh, MA_EXPORT &MA);
 
@@ -46,12 +47,14 @@ void MA_Write_SkinCluster (const Mesh &mesh, MA_EXPORT &MA);
 
 void MA_Write_BlendShape (const Mesh &mesh, MA_EXPORT &MA);
 
-void MA_Write_SkeletalAnimationFile (const SkeletalAnimation &anim, string reference_path, const BlendShapeAnimation *facial = nullptr, const vector <Mesh> *targets = nullptr);		// File MA di un'animazione scheletrica (personaggio come riferimento)
+void MA_Write_SkeletalAnimationFile (const SkeletalAnimation &anim, string reference_path, const BlendShapeAnimation *facial = nullptr, const vector <Mesh> *targets = nullptr, const Transform *tmt = nullptr);		// File MA di un'animazione scheletrica (personaggio come riferimento)
 
 void MA_Write_PolyPlane (unsigned int p, MA_EXPORT &MA);
 
 void MA_Write_PolyCube (unsigned int p, MA_EXPORT &MA);
 
 void MA_Write_BossWave (unsigned int b, MA_EXPORT &MA);
+
+bool Export_LevelProject ();			// <LIVELLO>\<LIVELLO>.MA: scena master con i riferimenti a tutte le scene del livello
 
 Camera MA_CalculatePerspCamera(const vector<Mesh>& meshes, const vector<Transform>& transforms, float azimuthDeg, float elevationDeg, float distanceMultiplier);

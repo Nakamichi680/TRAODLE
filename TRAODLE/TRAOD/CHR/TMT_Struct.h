@@ -23,6 +23,19 @@
 	TARGET [SRC][OK]
 		Nei record dei target posizione e normale sono OFFSET da sommare al record base; le UV sono ricopiate dalla base.
 		Il file non contiene i nomi dei target (nTargets e' sempre 7).
+
+	COSA LEGGE IL GIOCO [OK: DrawChar_StreamVectors_Morph_Char in TRAOD_P4.exe, entrambe le versioni VF_VNT e VF_VNCTTUV]
+		Per ogni vertice: posizione = base + somma(peso[t] * offset di posizione del target t); normale = normale della
+		base (gli offset delle normali NON sono usati); UV, tangente e binormale dal vertice i della mesh del CHR (le UV
+		del TMT non sono usate). Il vertex buffer viene riscritto per indice, gli indici degli elementi restano quelli
+		del CHR: strip e liste funzionano allo stesso modo.
+		La base del TMT non coincide sempre con la MESH2 [OK]: in 68 TMT su 129 alcuni vertici differiscono oltre la
+		quantizzazione (LARA.TMT: 50 vertici, fino a 1.17 unita'; TRAMP_A, X_JANITO: oltre 200 vertici). Le UV della base
+		differiscono spesso (anche di valori interi: 2.0, 4.0).
+		In tutti i 114 casi di un volto il cui TMT e' nello stesso livello gli elementi della MESH2 sono liste di
+		triangoli (draw mode 4); gli stessi volti in livelli senza TMT sono spesso strip. Probabile causa: il builder PC
+		(Tools\Libs\ExportPC, EXP_PC_TOPOLOGY::Optimise) usa per i morph opzioni senza riordino dei vertici, che devono
+		restare nell'ordine del TMT.
 		Le animazioni facciali (file TMS / MPHS, MORPH_SEQUENCE) modificano i pesi dei target: il loro TargetId e'
 		TMT_HEADER.Id.
 		Piu' TMT possono descrivere lo stesso volto (stesso BaseId) [OK]: con lo stesso Id (es. LARA.TMT e LARA_IG_1_24.TMT,

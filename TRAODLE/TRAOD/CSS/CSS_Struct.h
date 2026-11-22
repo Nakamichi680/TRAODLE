@@ -12,7 +12,7 @@
 	STRUTTURA DEL FILE
 		CSS_HEADER (16 bytes)
 		CSS_LINE x nLines							In ordine di frame di inizio, mai sovrapposti [OK]
-		Padding fino a multiplo di 2048 bytes
+		Padding fino a multiplo di 2048 bytes [GARBAGE]: residui di memoria del tool in tutti i 22 file
 
 	TEMPI [SRC]
 		Frame a 30 fps dall'inizio del filmato (frame 0 = inizio del filmato, come CAL, POS e camera):

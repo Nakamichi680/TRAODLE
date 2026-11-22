@@ -2,6 +2,10 @@
 #include "Classes.h"
 #include "TRAOD/SCX/SCX_Functions.h"
 #include "TRAOD/EVX/EVX_Functions.h"
+#include "TRAOD/EVX/EVX_Messages.h"
+#include "TRAOD/CAL/CAL_Functions.h"
+#include "MA/MA_Functions.h"
+#include "AOD_Names.h"
 #include "TRAOD/RMX/RMX_Struct.h"
 #include "TRAOD/RMX/RMX_Functions.h"
 #include <cstddef>
@@ -21,191 +25,6 @@ public:
 };
 
 
-/*------------------------------------------------------------------------------------------------------------------
-Messaggi del sistema di messaggistica della mappa (enum NM_* di Tools\Exporter\map_msg.h, nello stesso ordine) con la
-descrizione originale. "script X:" indica la funzione degli script SCX chiamata dal messaggio.
-------------------------------------------------------------------------------------------------------------------*/
-static const struct { const char *name, *description; } EVX_Messages[] = {
-	{"NM_INIT", "script OnInit: One time node init"},
-	{"NM_USERINIT", "script OnUserInit: Extra init functions for scripts..."},
-	{"NM_DAMAGE", "script OnDamage: Receives damage"},
-	{"NM_DESTROY", "script OnDestroy: Destroyed (TODO: Suss interaction with OnDamage)"},
-	{"NM_ACTORCOLLIDE", "script OnActorCollide: Actor collision - triggers use this too!"},
-	{"NM_ACTIVATE", "script OnActivate: Becomes active - game state (as opposed to visual / process state)"},
-	{"NM_UPDATE", "script OnUpdate: Every frame"},
-	{"NM_MAXOVERRIDES", ""},
-	{"NM_CHARENTRY", "Character enters box (for cameras, at the mo)"},
-	{"NM_CHAREXIT", "Character leaves box"},
-	{"NM_ANIMATE", ""},
-	{"NM_DRAW", ""},
-	{"NM_RELEASE", ""},
-	{"NM_FXTRIG", "FX trigger event"},
-	{"NM_LADDER", "Ladder trigger event"},
-	{"NM_INITRESOURCE", "Initialize resources for something...."},
-	{"NM_PREUPDATE", "Pre update message"},
-	{"NM_POSTUPDATE", "Post update message"},
-	{"NM_WINDOW", "Window trigger event"},
-	{"NM_NUDGEPOSX", "Nudge node in direction"},
-	{"NM_NUDGEPOSY", ""},
-	{"NM_NUDGENEGX", "Nudge node in direction"},
-	{"NM_NUDGENEGY", ""},
-	{"NM_CONVERSATIONSTART", "Converstion Starts (for cameras, at the mo)"},
-	{"NM_CONVERSATIONEND", "Conversation Ends"},
-	{"NM_OPEN", "Open trigger event"},
-	{"NM_CAMERAENTRY", "Camera enters box"},
-	{"NM_CAMERAEXIT", "Camera exits box"},
-	{"NM_OBJCOLLIDE", "Something has hit an object"},
-	{"NM_PICKUP", "Something has hit a pickup"},
-	{"NM_REMOVE", "Remove the object from the world"},
-	{"NM_SETOBJECTFLAGS", "Set the specified ObjFlags bits of a MAP_OBJNODE (OF_XXX)"},
-	{"NM_CLEAROBJECTFLAGS", "Clear the specified flags"},
-	{"NM_PLAYERCOLLIDE", "Player collides"},
-	{"NM_BGCOLLIDE", "Someting collides with background"},
-	{"NM_STARTTIMER", "Start node timer (not implemented yet)"},
-	{"NM_STARTTIMERRANGE", "Start node timer with min max random range"},
-	{"NM_TIMEREVENT", "Node timer times out (not implemented)"},
-	{"NM_PIPESWING", "Pipeswing trigger (like ladder trigger)"},
-	{"NM_WALLCLIMB", "Wall climb trigger (like ladder trigger and pipeswing trigger!)"},
-	{"NM_DISPATCHEVENT", "Dispatch an event group (for triggers only!)"},
-	{"NM_STARTPAUSETIMER", "Start a pause timer , and hold the event list pointer until the timer times out"},
-	{"NM_STARTPAUSETIMERRANGE", "As above, but with min max random range"},
-	{"NM_ENDPAUSELIST", "A paused list has finished (can also be used to halt paused list)"},
-	{"NM_PLAYEROPEN", "Pre open event - player must get into position first!"},
-	{"NM_CLOSE", "Close event"},
-	{"NM_ANIMFINISH", "Anim finish event"},
-	{"NM_PUZZLECLEAR", "Puzzle cleared event"},
-	{"NM_USEPUZZLE_A", "Puzzle item used on node"},
-	{"NM_USEPUZZLE_B", "Puzzle item used on node"},
-	{"NM_USEPUZZLE_C", "Puzzle item used on node"},
-	{"NM_USEPUZZLE_D", "Puzzle item used on node"},
-	{"NM_UNLOCK", "Guess"},
-	{"NM_PLY_OBJEVENT", "Object event signals player control"},
-	{"NM_SWITCHON", "As OPEN , PLAYEROPEN , CLOSE"},
-	{"NM_SWITCHOFF", ""},
-	{"NM_PLAYERSWITCHON", ""},
-	{"NM_SWITCHEDON", "Sent to object when switch on / off sequence finishes"},
-	{"NM_SWITCHEDOFF", ""},
-	{"NM_UPGRADE_UPPERBODY", "Upgrades - uParam is ABSOLUTE upgrade level"},
-	{"NM_UPGRADE_LOWERBODY", ""},
-	{"NM_UPGRADE_GRIP", ""},
-	{"NM_UPGRADE_JUMP", ""},
-	{"NM_TAKE", "Take (replaces search, as search is combined with open)"},
-	{"NM_TAKEFINISH", "Take has finished (on NM_ANIMFINISH)"},
-	{"NM_GIVEITEM", "Give item to player"},
-	{"NM_PLAYERUNLOCK", "Make player do unlock anim"},
-	{"NM_DEACTIVATE", "Clear NF_ACTIVE flag"},
-	{"NM_OPENFINISH", "Open has finished (on NM_ANIMFINISH)"},
-	{"NM_CLOSEFINISH", "Close has finished (on NM_ANIMFINISHED)"},
-	{"NM_VOICEPROMPT", "Voice prompt"},
-	{"NM_STARTWATERRAISE", "Start water node surface raising"},
-	{"NM_STARTWATERLOWER", "Start water node surface lowering"},
-	{"NM_STOPWATER", "Stop  water node surface"},
-	{"NM_SHOWWATER", "Make water visible"},
-	{"NM_HIDEWATER", "Make water invisible"},
-	{"NM_SETPUZZLECOUNT", "Set the puzzle count on an object"},
-	{"NM_FLIPROOM_RESET", "Flip to 'initial' room"},
-	{"NM_FLIPROOM0", "Flip to first flip map"},
-	{"NM_FLIPROOM1", "And so on..."},
-	{"NM_FLIPROOM2", ""},
-	{"NM_FLIPROOM3", ""},
-	{"NM_PLAYANIM", "Play named anim"},
-	{"NM_SETROTX", "Set angles , integer values in degrees"},
-	{"NM_SETROTY", ""},
-	{"NM_SETROTZ", ""},
-	{"NM_USER0", "Custom user messges - use them for owt!"},
-	{"NM_USER1", ""},
-	{"NM_USER2", ""},
-	{"NM_USER3", ""},
-	{"NM_USER4", ""},
-	{"NM_USER5", ""},
-	{"NM_USER6", ""},
-	{"NM_USER7", ""},
-	{"NM_DAMAGESTAGE", ""},
-	{"NM_LIFTPLATFORM", "Character / node is on moving platform trigger"},
-	{"NM_TIMEDACTIVATE", "Activate a node for a set time"},
-	{"NM_PLAYANIM_SLOT0", "Play anims in door / switch slot 0 -> 3 (maps to some of the open anims)"},
-	{"NM_PLAYANIM_SLOT1", ""},
-	{"NM_PLAYANIM_SLOT2", ""},
-	{"NM_PLAYANIM_SLOT3", ""},
-	{"NM_DEFLECT", "Deflect a node"},
-	{"NM_ENDLEVEL", "End the level"},
-	{"NM_ANIMEVENT0", "Animation event"},
-	{"NM_ANIMEVENT1", ""},
-	{"NM_ANIMEVENT2", ""},
-	{"NM_ANIMEVENT3", ""},
-	{"NM_ANIMEVENT4", ""},
-	{"NM_ANIMEVENT5", ""},
-	{"NM_ANIMEVENT6", ""},
-	{"NM_ANIMEVENT7", ""},
-	{"NM_CUEMUSIC", "Cue audio"},
-	{"NM_SAVESTATUS", "?     Save status (save game)"},
-	{"NM_LOADSTATUS", "?     Load status (load game)"},
-	{"NM_ANIMFINISH_SLOT0", "Sent when anim on slot 0-3 finishes"},
-	{"NM_ANIMFINISH_SLOT1", ""},
-	{"NM_ANIMFINISH_SLOT2", ""},
-	{"NM_ANIMFINISH_SLOT3", ""},
-	{"NM_PUSHEVENT", "Sent to object during push/pull stuff"},
-	{"NM_TIMEDREMOVE", "Remove object on time out"},
-	{"NM_ACTIVATEONTIMER", "Activate object on time out"},
-	{"NM_CUTSCENE", ""},
-	{"NM_HEADLOOK", ""},
-	{"NM_LEDGESHIMMY", ""},
-	{"NM_STARTAUDIOEVENT", ""},
-	{"NM_STOPAUDIOEVENT", ""},
-	{"NM_AUDIOEVENTFADE", "Fade to uParam volume"},
-	{"NM_LOCKPLAYER", "Lock player control"},
-	{"NM_UNLOCKPLAYER", ""},
-	{"NM_HARMPLAYER", ""},
-	{"NM_ZONESWITCH", "Normal zone switch (same as charentry -> zonemanager)"},
-	{"NM_ZONESWITCH_DOOR", "As above, but on door..."},
-	{"NM_DISABLETRIGGER", "Disable action triggers"},
-	{"NM_ENABLETRIGGER", "Enable    '      '"},
-	{"NM_HIDEOBJECT", "Hide + disable process on object"},
-	{"NM_SHOWOBJECT", ""},
-	{"NM_CUTSCENE_END", "Sent to cutscene trigger when a cutscene ends"},
-	{"NM_SETXVEL", "Set object velocities"},
-	{"NM_SETYVEL", ""},
-	{"NM_SETZVEL", ""},
-	{"NM_SETVELDECAY", "Set velocity decay rate"},
-	{"NM_LIFTSIGNAL", "Signal lift area"},
-	{"NM_INCREMENT_UVAR", "Increment uParam user value"},
-	{"NM_BLAST", "Radial blast"},
-	{"NM_PLAYANIMSLOT_UVAR", "Play anim in slot referenced by userVar[uParam]"},
-	{"NM_PLAYANIMSLOT", "Play anim in slot referenced by uParam"},
-	{"NM_ANIMFINISH_SLOT4", "Sent when anim on slot 4-11 finishes"},
-	{"NM_ANIMFINISH_SLOT5", ""},
-	{"NM_ANIMFINISH_SLOT6", ""},
-	{"NM_ANIMFINISH_SLOT7", ""},
-	{"NM_ANIMFINISH_SLOT8", ""},
-	{"NM_ANIMFINISH_SLOT9", ""},
-	{"NM_ANIMFINISH_SLOT10", ""},
-	{"NM_ANIMFINISH_SLOT11", ""},
-	{"NM_CLEAR_UVAR", "Clear userVariable[uParam]"},
-	{"NM_INVALIDATE_UVAR", "Set userVariable[uParam] to -1"},
-	{"NM_INVISIBLE", "Send to character, make it invisible (to the game LOGIC - not to the eye...)"},
-	{"NM_DIRECT_ANIMEVENT0", "Animation event - sent directly to pre set target node"},
-	{"NM_DIRECT_ANIMEVENT1", ""},
-	{"NM_DIRECT_ANIMEVENT2", ""},
-	{"NM_DIRECT_ANIMEVENT3", ""},
-	{"NM_DIRECT_ANIMEVENT4", ""},
-	{"NM_DIRECT_ANIMEVENT5", ""},
-	{"NM_DIRECT_ANIMEVENT6", ""},
-	{"NM_DIRECT_ANIMEVENT7", ""},
-	{"NM_PLAYANIMSLOT_UVAR_OFFSET", "16:16 parameter - uVar:Offset - plays animslot userVar[uParam] + offset"},
-	{"NM_WARP_PLAYER", "Warp player to another node pos"},
-	{"NM_SETWATER_AMP", "Set amplitude on dynamic water"},
-	{"NM_SETWATER_FREQ", "Set frequency on dynamic water"},
-	{"NM_AUDIO_DEACTIVATE_CHAIN", "Something nigel asked for..."},
-	{"NM_DECREMENT_UVAR", "Decrement uParam user value"},
-	{"NM_UVAR_MAX", "Clip a uvar to max value (16:16 uVar:value)"},
-	{"NM_UVAR_MIN", "Clip a uvar to min value (16:16 uVar:value)"},
-	{"NM_SETNODEFLAGS", ""},
-	{"NM_CLEARNODEFLAGS", ""},
-	{"NM_PRECUTSCENE", "Sent to a trigger just before cutscene plays"},
-	{"NM_INSTANT_CLOSE", "Send to a door - close instantly"},
-	{"NM_DIARY_ENTRY", ""},
-};
-static const unsigned int EVX_nMessages = sizeof(EVX_Messages) / sizeof(EVX_Messages[0]);
 
 
 string EVX_MessageName (uint32_t id)
@@ -310,6 +129,107 @@ static string EVX_Hash (uint32_t hash)					// Nome dell'hash (dizionario degli s
 	ss << "0x" << hex << uppercase << setw(8) << setfill('0') << hash;
 	string name = AMX_HashName((int32_t)hash);
 	return name.empty() ? ss.str() : name + " (" + ss.str() + ")";
+}
+
+
+/*------------------------------------------------------------------------------------------------------------------
+Esporta gli Object Template e i template delle porte del file EVX (dopo i gruppi di eventi, vedi EVX_Struct.h) in
+\NOMELIVELLO\Scripts\<NOME>_TEMPLATES.txt, con tutti i campi: TRAODLI ricostruisce questa parte del file da qui.
+Una riga "chiave valore" per campo; le animazioni sono NOME(0xHASH) (vale l'hash, il nome e' quello dei CAL del
+livello), 0 = nessuna; i float hanno il testo esatto; le stringhe con byte residui dopo il terminatore hanno anche la
+riga <campo>Raw con i 32 bytes in esadecimale.
+------------------------------------------------------------------------------------------------------------------*/
+static bool EVX_ExportTemplates (const vector <uint8_t> &data, const EVX_HEADER &header, const string &name)
+{
+	EVX_TEMPLATES_HEADER th;
+	if ((size_t)header.Size + sizeof(th) > data.size())
+		return false;
+	memcpy(&th, &data[header.Size], sizeof(th));
+	size_t doors = (size_t)header.Size + sizeof(th) + sizeof(EVX_OBJTEMPLATE) * th.nTemplates;
+	if (doors + sizeof(EVX_DOORTEMPLATE) * th.nDoorTemplates > data.size())
+	{
+		msg(msg::TGT::FILE_CONS, msg::TYP::ERR) << name << ".EVX: templates out of file.";
+		return false;
+	}
+	auto Text = [](const char *s, size_t size, const char *key, stringstream &out)
+	{
+		size_t len = strnlen(s, size);
+		out << "\t" << key << " \"" << string(s, len) << "\"\n";
+		bool garbage = false;
+		for (size_t i = len; i < size; i++)
+			garbage |= s[i] != 0;
+		if (garbage)
+		{
+			out << "\t" << key << "Raw ";
+			for (size_t i = 0; i < size; i++)
+				out << hex << uppercase << setw(2) << setfill('0') << (unsigned int)(uint8_t)s[i] << dec << setfill(' ');
+			out << "\n";
+		}
+	};
+	auto Hex = [](uint32_t v) { char text[16]; snprintf(text, sizeof(text), "0x%08X", v); return string(text); };
+	stringstream out;
+	out << "// Object Template e template delle porte del livello " << AOD_IO.levelname << " (" << name << ".EVX, dopo i gruppi di eventi).\n";
+	out << "// OBJECT_TEMPLATE <indice> <nome>: indice = RMX_OBJECT.ObjectIndex (attributo objectIndex degli oggetti interattivi della ZONE);\n";
+	out << "// DoorClass = indice del DOOR_TEMPLATE (-1 nessuno); AnimFileName = CHR/CAL dell'oggetto animato (\"__NULL__\" se non animato).\n";
+	out << "// DOOR_TEMPLATE <indice>: animazioni come NOME(0xHASH), vale l'hash; 0 = nessuna. AnimOffset = posizione di Lara rispetto all'oggetto.\n\n";
+	out << "TEMPLATES " << th.nTemplates << " " << th.nDoorTemplates << "\n";
+	if (th.pad[0] || th.pad[1])
+		out << "TemplatesPad " << Hex(th.pad[0]) << " " << Hex(th.pad[1]) << "\n";
+	for (uint32_t i = 0; i < th.nTemplates; i++)
+	{
+		EVX_OBJTEMPLATE o;
+		memcpy(&o, &data[header.Size + sizeof(th) + sizeof(EVX_OBJTEMPLATE) * i], sizeof(o));
+		string tname = AOD_TemplateName(i, th.nTemplates);
+		out << "\nOBJECT_TEMPLATE " << i << " " << (tname.empty() ? "-" : tname) << "\n";
+		out << "\tWeight " << o.Weight << "\n";
+		out << "\tStrength " << o.Strength << "\n";
+		out << "\tFlags " << Hex(o.Flags) << "\n";
+		if (o.pAO)
+			out << "\tpAO " << Hex(o.pAO) << "\n";
+		if (o.pAL)
+			out << "\tpAL " << Hex(o.pAL) << "\n";
+		out << "\tAnimCloned " << o.AnimCloned << "\n";
+		out << "\tDoorClass " << (int32_t)o.DoorClass << "\n";
+		out << "\tPuzzleCount " << o.PuzzleCount << "\n";
+		out << "\tPuzzleItem " << o.PuzzleItem[0] << " " << o.PuzzleItem[1] << " " << o.PuzzleItem[2] << " " << o.PuzzleItem[3] << "\n";
+		out << "\tUserValue " << o.UserValue << "\n";
+		out << "\tSubClass " << o.SubClass << "\n";
+		out << "\tDisconnectRule " << o.DisconnectRule << "\n";
+		out << "\tPad " << o.Pad << "\n";
+		Text(o.AnimFileName, sizeof(o.AnimFileName), "AnimFileName", out);
+	}
+	const map <uint32_t, string> &anims = CAL_LevelAnimationNames();
+	for (uint32_t k = 0; k < th.nDoorTemplates; k++)
+	{
+		EVX_DOORTEMPLATE d;
+		memcpy(&d, &data[doors + sizeof(EVX_DOORTEMPLATE) * k], sizeof(d));
+		out << "\nDOOR_TEMPLATE " << k << "\n";
+		for (unsigned int a = 0; a < 24; a++)
+		{
+			out << "\t" << EVX_DoorAnimNames[a] << " ";
+			if (d.AnimHash[a] == 0)
+				out << "0\n";
+			else
+			{
+				map <uint32_t, string>::const_iterator n = anims.find(d.AnimHash[a]);
+				out << (n == anims.end() ? "" : n->second) << (n == anims.end() ? Hex(d.AnimHash[a]) : "(" + Hex(d.AnimHash[a]) + ")") << "\n";
+			}
+		}
+		out << "\tNoSequencedAnim " << d.NoSequencedAnim << "\n";
+		if (d.Pad[0] || d.Pad[1] || d.Pad[2])
+			out << "\tPad " << Hex(d.Pad[0]) << " " << Hex(d.Pad[1]) << " " << Hex(d.Pad[2]) << "\n";
+		out << "\tAnimOffset " << MA_Float(d.AnimOffset[0]) << " " << MA_Float(d.AnimOffset[1]) << " " << MA_Float(d.AnimOffset[2]) << " " << MA_Float(d.AnimOffset[3]) << "\n";
+		Text(d.DBName, sizeof(d.DBName), "DBName", out);
+	}
+	ofstream txt(name + "_TEMPLATES.txt");
+	if (!txt.is_open())
+	{
+		msg(msg::TGT::FILE_CONS, msg::TYP::ERR) << "Unable to create " << name << "_TEMPLATES.txt";
+		return false;
+	}
+	txt << out.str();
+	msg(msg::TGT::FILE_CONS, msg::TYP::LOG) << "Output: " << name << "_TEMPLATES.txt (" << th.nTemplates << " object templates, " << th.nDoorTemplates << " door templates)";
+	return true;
 }
 
 
@@ -435,6 +355,8 @@ bool Export_EVX (string filename)
 	}
 	txt << out.str();
 	txt.close();
+	if (!EVX_ExportTemplates(data, header, name))
+		ok = false;
 	msg(msg::TGT::FILE_CONS, msg::TYP::LOG) << "Output: " << name << "_EVENTS.txt (" << header.nGroups << " event groups, " << nMessages << " messages, " << nBindings << " node bindings)";
 	return ok;
 }

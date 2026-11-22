@@ -5,6 +5,8 @@
 
 bool Export_CLN (string filename);
 
+int Export_SingleCLN (const string &clnpath);					// TRAODLE.exe --cln <cartella del livello>\<LIVELLO>.CLN (CLN_Standalone.cpp)
+
 bool CLN_Read (string filename, FBX_EXPORT &FBX, MA_EXPORT &MA);
 
 void CLN_Get_Triangle(ifstream &clnfile, Vec3 &v1, Vec3 &v2, Vec3 &v3, unsigned int &MissingAxis, unsigned int &Unknown);

@@ -10,6 +10,7 @@ bool AE_IO_Init (char **argv);
 bool SaveTGAResource (int resourceID, string filename);
 int Fatal_Error_Terminate ();
 Mesh DrawBox (string name, string parent, string layer, Vec3 Vmin, Vec3 Vmax, unsigned int VC_ARGB);
+Mesh DrawWeldedBox (string name, string parent, string layer, Vec3 Vmin, Vec3 Vmax, unsigned int VC_ARGB);
 Mesh DrawTriangle (string name, string parent, string layer, Vec3 v0, Vec3 v1, Vec3 v2, unsigned int VC_ARGB);
 Mesh DrawRectangle (string name, string parent, string layer, Vec3 v0, Vec3 v1, Vec3 v2, Vec3 v3, unsigned int VC_ARGB);
 Mesh DrawPawn (string name, string parent, string layer, float height, float radius, float noseLength, Vec3 forward, unsigned int VC_ARGB);

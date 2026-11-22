@@ -39,6 +39,8 @@ public:
 	mutable vector <string> meshes;			// Mesh esportate con il blend shape (elementi della mesh del volto)
 	mutable vector <string> targets;		// Nomi dei target
 	map <uint32_t, vector <int>> remap;	// Altri TMT dello stesso volto (Id): target del morph corrispondente ad ognuno dei loro target
+	mutable uint32_t BaseId = 0;			// TMT_HEADER.BaseId (ID della MESH2 del volto), quando applicato
+	mutable string base_fix;				// Per TRAODLI: vertici base diversi dalla MESH2 (vedi CHR_MorphNode)
 };
 
 
@@ -51,6 +53,8 @@ public:
 	int parent = -1;						// Nodo padre (-1: gruppo radice dell'oggetto)
 	Vec3 rotate_pivot, scale_pivot, rotate_pivot_translate, scale_pivot_translate;
 	MATRIX orient;							// Rotate axis (matrice a vettore riga)
+	uint32_t hash = 0;						// CHR_NODE_DATA.Hash (in 736 nodi e' l'hash di un nome precedente rimasto nel buffer)
+	string raw_name;						// Buffer del nome com'e' nel file (lunghezza multipla di 4, con eventuali residui dopo lo 0)
 };
 
 
@@ -67,6 +71,12 @@ public:
 
 
 bool Export_CHR (string filename);
+int Export_SingleCHR (const string &chrpath, const string &levelfolder, int renderer);	// TRAODLE.exe --chr <file.CHR> <cartella del livello> [1|2]
+int Export_SingleCAL (const string &calpath, const string &levelfolder);	// TRAODLE.exe --cal <file.CAL> <cartella del livello>
+
+string CHR_Floats (const float *values, unsigned int n);			// Valori esatti separati da spazi (attributi per TRAODLI)
+
+Transform *CHR_RootGroup (MA_EXPORT &MA, const string &chrname);	// Gruppo radice del personaggio nel file MA
 
 bool Export_CHR_Node (string chrname);
 
@@ -79,6 +89,8 @@ const map <pair <int, unsigned int>, string> &CHR_GetNodeObjectSlots ();
 map <uint32_t, CHR_Morph> CHR_Read_Morphs (string chrname, string preferred = "");
 
 vector <BlendShapeAnimation> CHR_Read_FacialAnimations (const CHR_Morph &morph, string chrname);
+
+Transform CHR_MorphNode (const CHR_Morph &morph, string name, string parent);		// Nodo con i dati del TMT per TRAODLI
 
 bool CHR_Read_Skeleton (ifstream &chrfile, const CHR_HEADER &chr_header, string chrname, CHR_Skeleton &skeleton, FBX_EXPORT &FBX, MA_EXPORT &MA);
 

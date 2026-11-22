@@ -86,3 +86,44 @@ Mesh DrawBox (string name, string parent, string layer, Vec3 Vmin, Vec3 Vmax, un
 	f6.TrisOrQuads = 4;		f6.v1 = 21;		f6.v2 = 20;		f6.v3 = 15;		f6.v4 = 12;		output.Face.push_back(f6);
 	return output;
 }
+
+
+// Parallelepipedo con 8 vertici condivisi (modificabile in Maya come un cubo), vertici esatti e pivot al centro: box delle
+// stanze, letti da TRAODLI come minimo e massimo dei vertici
+Mesh DrawWeldedBox (string name, string parent, string layer, Vec3 Vmin, Vec3 Vmax, unsigned int VC_ARGB)
+{
+	Mesh output;
+	output.name = name;
+	output.parent = parent;
+	output.layer = layer;
+	output.FBX_parent = hashID(parent, "Group");
+	output.nV = 8;
+	output.uv_set1_flag = false;
+	output.uv_set2_flag = false;
+	output.normals_flag = false;
+	output.tangents_flag = false;
+	output.binormals_flag = false;
+	output.pivot_flag = true;
+	output.pivot.x = Vmin.x + (Vmax.x - Vmin.x) * 0.5f;
+	output.pivot.y = Vmin.y + (Vmax.y - Vmin.y) * 0.5f;
+	output.pivot.z = Vmin.z + (Vmax.z - Vmin.z) * 0.5f;
+	for (int i = 0; i < 8; i++)						// Bit 0/1/2 dell'indice = massimo in X/Y/Z
+	{
+		output.X.push_back(i & 1 ? Vmax.x : Vmin.x);
+		output.Y.push_back(i & 2 ? Vmax.y : Vmin.y);
+		output.Z.push_back(i & 4 ? Vmax.z : Vmin.z);
+		output.A.push_back((float)(0xFF & (VC_ARGB >> 24)) / 255);
+		output.R.push_back((float)(0xFF & (VC_ARGB >> 16)) / 255);
+		output.G.push_back((float)(0xFF & (VC_ARGB >> 8)) / 255);
+		output.B.push_back((float)(0xFF & VC_ARGB) / 255);
+	}
+	static const unsigned int faces[6][4] = {{0, 4, 6, 2}, {1, 3, 7, 5}, {0, 1, 5, 4}, {2, 6, 7, 3}, {0, 2, 3, 1}, {4, 5, 7, 6}};	// Normali verso l'esterno
+	for (int f = 0; f < 6; f++)
+	{
+		Face face;
+		face.TrisOrQuads = 4;
+		face.v1 = faces[f][0];	face.v2 = faces[f][1];	face.v3 = faces[f][2];	face.v4 = faces[f][3];
+		output.Face.push_back(face);
+	}
+	return output;
+}

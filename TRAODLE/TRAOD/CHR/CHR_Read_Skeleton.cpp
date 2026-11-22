@@ -1,7 +1,26 @@
 #include "stdafx.h"
 #include <set>
 #include "MATH/math.h"
+#include "MA/MA_Functions.h"
 #include "TRAOD/CHR/CHR_Functions.h"
+
+
+string CHR_Floats (const float *values, unsigned int n)
+{
+	string text;
+	for (unsigned int i = 0; i < n; i++)
+		text += (i ? " " : "") + MA_Float(values[i]);
+	return text;
+}
+
+
+Transform *CHR_RootGroup (MA_EXPORT &MA, const string &chrname)
+{
+	for (Transform &t : MA.Transform)
+		if (t.name == chrname)
+			return &t;
+	return nullptr;
+}
 
 
 /*------------------------------------------------------------------------------------------------------------------
@@ -109,6 +128,26 @@ bool CHR_Read_Skeleton (ifstream &chrfile, const CHR_HEADER &chr_header, string 
 		float bind[16] = {g.m00, g.m01, g.m02, g.m03, g.m10, g.m11, g.m12, g.m13, g.m20, g.m21, g.m22, g.m23, g.m30, g.m31, g.m32, g.m33};
 		joint.bindmatrix_flag = true;
 		memcpy(joint.BindMatrix, bind, sizeof(bind));
+
+		// Dati esatti della bone per TRAODLI: indice, flag (bit 0-1 esclusi: gerarchia), nome, matrice locale, inversa
+		// della matrice di bind (solo se diversa dall'inversa della globale: 5% delle bones) e sfera di collisione
+		const CHR_BONE &bone = bones[b];
+		joint.int_attributes.push_back(make_pair(string("chrBone"), (int)b));
+		joint.int_attributes.push_back(make_pair(string("chrBoneFlags"), (int)(bone.Hierarchy & ~(uint32_t)CHR_HIER_STACK_MASK)));
+		joint.string_attributes.push_back(make_pair(string("chrBoneName"), string(bone.Bone_name, strnlen(bone.Bone_name, sizeof(bone.Bone_name)))));
+		joint.string_attributes.push_back(make_pair(string("chrBoneMatrix"), CHR_Floats(bone.LocalMatrix, 16)));
+		MATRIX inv = mathMatrixInverse(g);
+		const float *iv = &inv.m00;
+		bool same = true;
+		for (int i = 0; i < 16; i++)
+			same &= fabs(iv[i] - bone.InverseBindMatrix[i]) <= 1e-3f * max(1.0f, fabs(bone.InverseBindMatrix[i]));
+		if (!same)
+			joint.string_attributes.push_back(make_pair(string("chrBoneInvBind"), CHR_Floats(bone.InverseBindMatrix, 16)));
+		if (bone.Vector[0] != 0 || bone.Vector[1] != 0 || bone.Vector[2] != 0 || bone.Vector[3] != 1 || bone.Unknown3 != 0)
+		{
+			float sphere[5] = {bone.Vector[0], bone.Vector[1], bone.Vector[2], bone.Vector[3], bone.Unknown3};
+			joint.string_attributes.push_back(make_pair(string("chrBoneSphere"), CHR_Floats(sphere, 5)));
+		}
 		FBX.Joint.push_back(joint);
 		MA.Joint.push_back(joint);
 	}

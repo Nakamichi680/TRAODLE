@@ -28,3 +28,4 @@ map <uint32_t, CAL_ActorPositions> CAL_Read_Positions ();
 map <uint32_t, CAL_PropPositions> CAL_Read_PropPositions ();							// File XXX del livello, per hash dell'animazione										// File POS del livello, per hash dell'animazione
 bool Export_CutsceneScenes ();																	// Animations\<FILMATO>.MA: scena unica di ogni filmato (dopo CAL e CAM)
 bool Export_CAL (string filename);																// Esportazione delle animazioni scheletriche
+const map <uint32_t, string> &CAL_LevelAnimationNames ();	// Nomi delle animazioni di tutti i CAL del livello (animID -> nome)

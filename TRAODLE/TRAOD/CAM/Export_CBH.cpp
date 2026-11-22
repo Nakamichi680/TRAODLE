@@ -111,6 +111,7 @@ bool Export_CBH (string filename)
 	MA.Layer.push_back(layer);
 	Transform group;
 	group.name = root;
+	group.int_attributes.push_back(make_pair(string("numCameras"), (int)header.NumCameras));	// Per TRAODLI: le voci vuote finali non hanno un gruppo
 	FBX.Group.push_back(group);
 	MA.Transform.push_back(group);
 

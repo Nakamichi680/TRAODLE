@@ -79,6 +79,10 @@ public:
 
 
 bool Export_SCX (string filename);
+int Export_SingleSCX (const string &scxpath, const string &levelfolder, const string &output = string(), const string &owners_file = string());	// TRAODLE.exe --scx <file.SCX> <cartella del livello> [<cartella di uscita> [<file dei proprietari>]]
+int Export_SingleAMX (const string &amxpath, const string &levelfolder);	// TRAODLE.exe --amx <file.amx> <cartella del livello>
+int Export_SingleASM (const string &asmpath, const string &levelfolder);	// TRAODLE.exe --asm <file.asm> <cartella del livello>
+int Export_HashNames (const string &folder, const string &output);	// TRAODLE.exe --hashnames <cartella del livello> <file>: strumento di sviluppo
 
 bool AMX_Load (const char *data, uint32_t size, AMX_SCRIPT &amx);
 
@@ -95,3 +99,6 @@ map <uint32_t, string> AMX_FunctionNames (const AMX_SCRIPT &amx);
 void SCX_CollectHashNames ();				// Raccoglie i nomi degli hash dai file del livello (SCX_HashNames.cpp)
 
 string AMX_HashName (int32_t value);		// Nome dell'hash indicato, "" se sconosciuto
+extern bool AMX_UseKnownHashes;
+extern string SCX_IndexText;
+extern map <uint32_t, string> AMX_HashNames;

@@ -9,6 +9,7 @@
 #include "TRAOD/RMX/RMX_Functions.h"
 #include "TRAOD/EVX/EVX_Functions.h"
 #include "TRAOD/SCX/SCX_Functions.h"
+#include "MA/MA_Functions.h"
 
 
 /*------------------------------------------------------------------------------------------------------------------
@@ -27,6 +28,28 @@ string RMX_NodeLabel (uint32_t hash)						// Nome originale del nodo, altrimenti
 		return name;
 	char text[16];
 	snprintf(text, sizeof(text), "0x%08X", hash);
+	return text;
+}
+
+
+/*------------------------------------------------------------------------------------------------------------------
+Etichetta esatta di un hash per gli attributi letti da TRAODLI: "nome (0x<hash>)" con il nome originale o noto agli
+script, altrimenti "0x<hash>". TRAODLI usa l'esadecimale; il nome e' informativo (e viene salvato nel reGMX_filelist).
+------------------------------------------------------------------------------------------------------------------*/
+string RMX_HashLabel (uint32_t hash)
+{
+	char text[16];
+	snprintf(text, sizeof(text), "0x%08X", hash);
+	string name = RMX_NodeLabel(hash);
+	return name == text ? string(text) : name + " (" + text + ")";
+}
+
+
+string RMX_Floats (const float *values, int count)
+{
+	string text;
+	for (int i = 0; i < count; i++)
+		text += (i ? " " : "") + MA_Float(values[i]);
 	return text;
 }
 
@@ -56,7 +79,7 @@ static string RMX_EventLabel (uint32_t index)				// Nome del gruppo di eventi di
 		name = AMX_HashName((int32_t)groups[index]);
 	char text[32];
 	snprintf(text, sizeof(text), "0x%08X", groups[index]);
-	return name.empty() ? string(text) : name;
+	return name.empty() ? string(text) : name + " (" + text + ")";
 }
 
 
@@ -119,12 +142,22 @@ uint32_t RMX_Emitter (ifstream &rmxfile, string name, string room_name, string l
 		group.int_attributes.push_back(make_pair(string(b.first), (int)b.second));
 	group.float_attributes.push_back(make_pair(string("effectScale"), e.Scale));
 	group.float_attributes.push_back(make_pair(string("effectRate"), e.Rate));
-	if (e.LinkedObject != 0 && e.LinkedObject != 0x0003518B)					// 0x0003518B = GetHashValue("pad"): nessuno
-		group.string_attributes.push_back(make_pair(string("boundNode"), RMX_NodeLabel(e.LinkedObject)));	// L'effetto segue il nodo
+	if (e.LinkedObject != 0)													// 0x0003518B = GetHashValue("pad"): nessuno
+		group.string_attributes.push_back(make_pair(string("boundNode"), RMX_HashLabel(e.LinkedObject)));	// L'effetto segue il nodo
 	if (!(e.Node.Flags & 1))
 		group.int_attributes.push_back(make_pair(string("inactive"), 1));		// Attivato da un messaggio
 	if (!messages.empty())
 		group.string_attributes.push_back(make_pair(string("messages"), RMX_MessagesText(messages, "; ")));
+	RMX_NodeAttributes(group, 8, e.Node.Hash);									// Valori esatti per TRAODLI
+	group.string_attributes.push_back(make_pair(string("nodeScale"), RMX_Floats(&e.Node.Xscal, 3)));	// Semi-dimensioni del volume
+	if (line)
+	{
+		group.string_attributes.push_back(make_pair(string("lineEnd"), RMX_Floats(e.BoxMax, 3)));
+		if (e.Node.Xrot != 0 || e.Node.Yrot != 0 || e.Node.Zrot != 0)
+			group.string_attributes.push_back(make_pair(string("nodeRotate"), RMX_Floats(&e.Node.Xrot, 3)));
+	}
+	if (e.LinkedHash != 0)
+		group.string_attributes.push_back(make_pair(string("script"), RMX_HashLabel(e.LinkedHash)));
 	FBX.Group.push_back(group);
 	MA.Transform.push_back(group);
 
@@ -213,25 +246,20 @@ uint32_t RMX_Trigger (ifstream &rmxfile, string name, string room_name, unsigned
 	vector <string> action_text;
 	for (const RMX_TRIGGER_ACTION &a : actions)
 	{
-		string line = EVX_MessageName(a.MsgID) + " -> " + RMX_NodeLabel(a.TargetHash);
-		if (a.Param)
-		{
-			string param;														// Parametro: hash (nodo, waypoint, filmato, ...) o numero
-			if (a.Param >= 0x10000)
-				param = AOD_NodeName(a.Param).empty() ? AMX_HashName((int32_t)a.Param) : AOD_NodeName(a.Param);
-			line += " [" + (param.empty() ? to_string(a.Param) : param) + "]";
-		}
+		string line = EVX_MessageName(a.MsgID) + " -> " + RMX_HashLabel(a.TargetHash);
+		if (a.Param)															// Parametro: hash (nodo, waypoint, filmato, ...) o numero
+			line += " [" + (a.Param >= 0x10000 ? RMX_HashLabel(a.Param) : to_string(a.Param)) + "]";
 		action_text.push_back(line);
 	}
 	vector <pair <string, string>> linked;										// Nodi collegati (attributo, nome)
 	if (t.LinkedHash != 0)
-		linked.push_back(make_pair(string("script"), RMX_NodeLabel(t.LinkedHash)));
-	if ((t.TriggerFlags & RMX_TRIGFLAG_BOUND) && t.BindNodeHash != 0)
-		linked.push_back(make_pair(string("boundNode"), RMX_NodeLabel(t.BindNodeHash)));
+		linked.push_back(make_pair(string("script"), RMX_HashLabel(t.LinkedHash)));
+	if (t.BindNodeHash != 0)													// Senza BOUND di solito 65 (valore predefinito dell'editor)
+		linked.push_back(make_pair(string("boundNode"), RMX_HashLabel(t.BindNodeHash)));
 	if (t.BindShapeHash != 0)
-		linked.push_back(make_pair(string("boundBone"), RMX_NodeLabel(t.BindShapeHash)));
+		linked.push_back(make_pair(string("boundBone"), RMX_HashLabel(t.BindShapeHash)));
 	if (t.ActuatorHash != 0)
-		linked.push_back(make_pair(string("actuator"), RMX_NodeLabel(t.ActuatorHash)));
+		linked.push_back(make_pair(string("actuator"), RMX_HashLabel(t.ActuatorHash)));
 	string flags = RMX_TriggerFlagsText(t.TriggerFlags);
 
 	Transform group;
@@ -261,6 +289,14 @@ uint32_t RMX_Trigger (ifstream &rmxfile, string name, string room_name, unsigned
 		group.string_attributes.push_back(make_pair(string("messages"), RMX_MessagesText(messages, "; ")));
 	for (const pair <string, string> &l : linked)
 		group.string_attributes.push_back(l);
+	RMX_NodeAttributes(group, 3, t.Node.Hash);									// Valori esatti per TRAODLI
+	group.string_attributes.push_back(make_pair(string("nodeScale"), RMX_Floats(&t.Node.Xscal, 3)));	// Semi-dimensioni del volume
+	const float *half = &t.Node.Xscal;
+	if (t.BoxMin[0] != -half[0] || t.BoxMin[1] != -half[1] || t.BoxMin[2] != -half[2] || t.BoxMax[0] != half[0] || t.BoxMax[1] != half[1] || t.BoxMax[2] != half[2])
+	{																			// Box diverso da -/+ scala (66 trigger, es. +-99964)
+		group.string_attributes.push_back(make_pair(string("boxMin"), RMX_Floats(t.BoxMin, 3)));
+		group.string_attributes.push_back(make_pair(string("boxMax"), RMX_Floats(t.BoxMax, 3)));
+	}
 	FBX.Group.push_back(group);
 	MA.Transform.push_back(group);
 	Vec3 bbmin(t.BoxMin[0], t.BoxMin[1], t.BoxMin[2]), bbmax(t.BoxMax[0], t.BoxMax[1], t.BoxMax[2]);

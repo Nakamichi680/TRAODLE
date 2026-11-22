@@ -77,12 +77,11 @@ bool AOD_IO_Init (char **argv)
 	AOD_IO.folder_level.append("\\");
 
 	/////////////////////// PREPARAZIONE NOMI SOTTOCARTELLE (es. PARIS1\Cameras, PARIS1\Animations, PARIS1\Zones)
-	AOD_IO.folder_cameras = AOD_IO.folder_animations = AOD_IO.folder_zones = AOD_IO.folder_rooms = AOD_IO.folder_blendshapes = AOD_IO.folder_collisions = AOD_IO.folder_characters = AOD_IO.folder_scx = AOD_IO.folder_level;
+	AOD_IO.folder_cameras = AOD_IO.folder_animations = AOD_IO.folder_zones = AOD_IO.folder_rooms = AOD_IO.folder_collisions = AOD_IO.folder_characters = AOD_IO.folder_scx = AOD_IO.folder_level;
 	AOD_IO.folder_cameras.append("Cameras");
 	AOD_IO.folder_animations.append("Animations");
 	AOD_IO.folder_zones.append("Zones");
 	AOD_IO.folder_rooms.append("Rooms");
-	AOD_IO.folder_blendshapes.append("Blendshapes");
 	AOD_IO.folder_collisions.append("Collisions");
 	AOD_IO.folder_characters.append("Characters");
 	AOD_IO.folder_scx.append("Scripts");
@@ -90,7 +89,6 @@ bool AOD_IO_Init (char **argv)
 	std::mbstowcs(AOD_IO.folder_animations_lpwstr, AOD_IO.folder_animations.c_str(), MAX);
 	std::mbstowcs(AOD_IO.folder_zones_lpwstr, AOD_IO.folder_zones.c_str(), MAX);
 	std::mbstowcs(AOD_IO.folder_rooms_lpwstr, AOD_IO.folder_rooms.c_str(), MAX);
-	std::mbstowcs(AOD_IO.folder_blendshapes_lpwstr, AOD_IO.folder_blendshapes.c_str(), MAX);
 	std::mbstowcs(AOD_IO.folder_collisions_lpwstr, AOD_IO.folder_collisions.c_str(), MAX);
 	std::mbstowcs(AOD_IO.folder_characters_lpwstr, AOD_IO.folder_characters.c_str(), MAX);
 	std::mbstowcs(AOD_IO.folder_scx_lpwstr, AOD_IO.folder_scx.c_str(), MAX);
@@ -98,7 +96,6 @@ bool AOD_IO_Init (char **argv)
 	AOD_IO.folder_animations.append("\\");
 	AOD_IO.folder_zones.append("\\");
 	AOD_IO.folder_rooms.append("\\");
-	AOD_IO.folder_blendshapes.append("\\");
 	AOD_IO.folder_collisions.append("\\");
 	AOD_IO.folder_characters.append("\\");
 	AOD_IO.folder_scx.append("\\");

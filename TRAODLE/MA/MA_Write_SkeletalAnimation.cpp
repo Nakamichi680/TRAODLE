@@ -8,22 +8,25 @@ lettura del file.
 Le chiavi vengono ridotte con mathCurveKeys (scarto massimo 0.001 per traslazioni e rotazioni, 0.00001 per le scalature).
 Se facial non e' nullptr vengono animati anche i pesi del blend shape del volto (filmati: animazione facciale dell'attore).
 Se targets non e' nullptr i target dei blend shapes del personaggio vengono sostituiti con quelli delle mesh indicate
-(filmati: blend shapes del TMT del filmato).
+(filmati: blend shapes del TMT del filmato); tmt (attributi di CHR_MorphNode + tmtCharacter) diventa il nodo
+<namespace>_TMT del file, letto da TRAODLI per ricostruire il TMT del filmato.
 Gli eventi dell'animazione (anim.events, anim.event_text: suoni, animazioni sovrapposte, effetti, ...) vanno sul nodo
 <namespace>_EVENTS del file (non nel riferimento): un attributo intero per tipo di evento con chiavi a gradini e
 attributi di testo.
 Namespace, nodo reference e nomi delle curve dipendono dal nome dell'animazione: piu' animazioni dello stesso personaggio
 (es. STRAHOVA_1_CS_6_2 e STRAHOVA_2_CS_6_2, due attori con lo stesso CHR) caricate nella stessa scena restano personaggi
 distinti invece di animare lo stesso riferimento.
-INPUT: SkeletalAnimation anim, string reference_path, const BlendShapeAnimation *facial, const vector <Mesh> *targets
+INPUT: SkeletalAnimation anim, string reference_path, const BlendShapeAnimation *facial, const vector <Mesh> *targets,
+	   const Transform *tmt
 ------------------------------------------------------------------------------------------------------------------*/
 
 #include "stdafx.h"
 #include "MA/MA_Classes.h"
+#include "MA/MA_Functions.h"
 #include "MATH/math.h"
 
 
-void MA_Write_SkeletalAnimationFile (const SkeletalAnimation &anim, string reference_path, const BlendShapeAnimation *facial, const vector <Mesh> *targets)
+void MA_Write_SkeletalAnimationFile (const SkeletalAnimation &anim, string reference_path, const BlendShapeAnimation *facial, const vector <Mesh> *targets, const Transform *tmt)
 {
 	string ns = anim.name;											// Namespace unico per animazione
 	for (char &c : ns)
@@ -163,6 +166,12 @@ void MA_Write_SkeletalAnimationFile (const SkeletalAnimation &anim, string refer
 				out << " 5";											// Tangenti a gradini
 			out << ";\n";
 		}
+	}
+	if (tmt)														// Dati del TMT del filmato per TRAODLI
+	{
+		stringstream attributes;
+		MA_Write_Attributes(attributes, tmt->int_attributes, tmt->float_attributes, tmt->string_attributes);
+		out << "createNode transform -n \"" << ns << "_TMT\";\n" << attributes.str();
 	}
 	out << "createNode script -n \"sceneConfigurationScriptNode\";\n";		// Intervallo della timeline
 	out << "	setAttr \".b\" -type \"string\" \"playbackOptions -min 0 -max " << last << " -ast 0 -aet " << last << " \";\n";

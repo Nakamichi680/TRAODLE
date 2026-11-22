@@ -376,6 +376,7 @@ struct State {
 	vector <Slot> stack;
 	int credit = 0;								// Bytes da ignorare alla prossima istruzione stack (argomenti gia' rimossi da sysreq)
 	bool terminated = false;					// L'ultima istruzione era un salto o un return: il codice seguente e' raggiungibile solo tramite etichette
+	bool explicitZero = false;					// zero.pri, stack N, retn: return 0 scritto nel sorgente (senza il return implicito il compilatore libera lo stack prima di zero.pri)
 };
 
 
@@ -415,6 +416,7 @@ private:
 	set <uint32_t> publicAddresses;
 	set <uint32_t> allTargets;					// Tutte le destinazioni di salto dello script
 	map <int, int> nativeArgCount;
+	map <int, set <int>> nativeRefs;			// Parametri delle native passati per riferimento (indirizzo di una variabile o cella sull'heap)
 	map <uint32_t, int> funcArgCount;
 	set <int32_t> globals;
 	set <int32_t> globalArrays;					// Variabili globali usate come array
@@ -462,13 +464,16 @@ private:
 	};
 	map <pair <string, int>, StringVotes> stringVotes;	// (funzione, posizione argomento) -> voti
 	bool collectVotes = false;
+	map <int32_t, int> stringCandidates;		// Indirizzi costanti che sembrano stringhe -> byte coperti
+	set <int32_t> overlapping;				// Candidati le cui stringhe si sovrappongono: sono interi, due stringhe distinte non si sovrappongono
 	bool IsStringConst (int32_t value, string &s) const;
 
 	void FlushReg (ExprP &r, int indent);
 	void FlushAll (State &st, int indent) { FlushReg(st.pri, indent); FlushReg(st.alt, indent); }
 	string FlushText (State &st);
-	void SetPri (State &st, ExprP e, int indent) { FlushReg(st.pri, indent); st.pri = e; }
-	void SetAlt (State &st, ExprP e, int indent) { FlushReg(st.alt, indent); st.alt = e; }
+	// Se l'altro registro contiene la stessa espressione (move.alt / move.pri) non e' ancora persa: sara' scritta quando anche quello viene sostituito
+	void SetPri (State &st, ExprP e, int indent) { if (st.pri != st.alt) FlushReg(st.pri, indent); st.pri = e; }
+	void SetAlt (State &st, ExprP e, int indent) { if (st.pri != st.alt) FlushReg(st.alt, indent); st.alt = e; }
 	void Push (State &st, ExprP e, int indent) { Slot s; s.val = e; s.line = AddPlaceholder(indent); st.stack.push_back(s); }
 	ExprP PopValue (State &st, int indent);
 	void PopCells (State &st, int cells, int indent);
@@ -685,6 +690,8 @@ bool Decompiler::FindTable2D (int32_t address, int32_t &base, int &rows, int &co
 string Decompiler::ArgText (ExprP a, const string &callee, int position)
 {
 	a = Use(a);
+	if (callee.size() > 1 && callee[0] == 'N' && (a->isHeap || (a->isAddress && !a->baseIsArray)))
+		nativeRefs[atoi(callee.c_str() + 1)].insert(position);
 	if (a->isHeap)
 		return a->heapValue ? a->heapValue->text : "_heap";
 	if (a->isConst)
@@ -695,18 +702,25 @@ string Decompiler::ArgText (ExprP a, const string &callee, int position)
 		if (collectVotes)
 		{
 			votes.valid += valid ? 1 : 0;
+		if (valid)
+		{
+			stringCandidates[a->value] = ((int)s.size() / 4 + 1) * 4;
+		}
 			votes.total++;
 			votes.proven = votes.proven || (valid && a->value != 0);
 			votes.zero = votes.zero || a->value == 0;
 		}
-		else if (valid && votes.valid == votes.total)
+		else if (valid && votes.valid == votes.total && !overlapping.count(a->value))
 		{
 			if (a->value != 0 || votes.proven)
 				return Literal(a->value, s);
-			bool zeroClaimed = false;			// L'indirizzo 0 e' gia' usato come stringa da una posizione dimostrata
+			bool zeroClaimed = false, anyProven = false;			// L'indirizzo 0 e' gia' usato come stringa da una posizione dimostrata; senza stringhe dimostrate nello script e' un intero
 			for (map <pair <string, int>, StringVotes>::const_iterator it = stringVotes.begin(); it != stringVotes.end() && !zeroClaimed; ++it)
+			{
+				anyProven = anyProven || (it->second.proven && it->second.valid == it->second.total);
 				zeroClaimed = it->second.proven && it->second.zero && it->second.valid == it->second.total;
-			if (!zeroClaimed)
+			}
+			if (!zeroClaimed && anyProven)
 				return Literal(a->value, s);
 		}
 	}
@@ -940,6 +954,21 @@ int Decompiler::Loop (int i, int j, State &st, int indent)
 		Block(i, j, body, indent + 1);
 		FlushAll(body, indent + 1);
 		ctx.pop_back();
+		int last = -1;												// while (true) { ...; if (x) break; }  ->  do { ... } while (!x);  (il compilatore di Small scrive do-while come test, jzer uscita, jump testa)
+		for (int l = (int)out.size() - 1; l >= bodyStart && last < 0; l--)
+			if (out[l].active)
+				last = l;
+		int first0 = FirstActive(bodyStart);
+		if (last > first0 && first0 >= 0 && breakLines.count(last) && out[last].indent == indent + 1)
+		{
+			out[header].text = "do {";
+			string cond = Not(breakLines[last])->text;
+			out[last].active = false;
+			AddLine(indent, "} while (" + cond + ");");
+			activeHeads.erase(i);
+			st.pri = st.alt = nullptr;
+			return j + 1;
+		}
 		AddLine(indent, "}");
 		int first = FirstActive(bodyStart);					// while (true) { if (x) break; ... }  ->  while (!x) { ... }
 		if (first >= 0 && breakLines.count(first))
@@ -1352,8 +1381,8 @@ int Decompiler::Instruction (int i, int to, State &st, int indent)
 		else
 			Store(Lvalue(st.alt), st.pri, indent);
 		break;
-	case OP_ZERO:			Store(GlobalName(p0), Const(0), indent); break;
-	case OP_ZERO_S:			StoreFrame(st, p0, Const(0), indent); break;
+	case OP_ZERO:			FlushReg(st.pri, indent); FlushReg(st.alt, indent); Store(GlobalName(p0), Const(0), indent); break;	// La chiamata nei registri precede la scrittura
+	case OP_ZERO_S:			FlushReg(st.pri, indent); FlushReg(st.alt, indent); StoreFrame(st, p0, Const(0), indent); break;
 	case OP_SCTRL:			AddLine(indent, "_sctrl(" + to_string(p0) + ", " + Use(st.pri)->text + ");"); break;
 	case OP_MOVS:			AddLine(indent, ArrayRef(st.alt, p0 / 4) + " = " + ArrayRef(st.pri, p0 / 4) + ";"); break;
 	case OP_FILL:
@@ -1393,6 +1422,8 @@ int Decompiler::Instruction (int i, int to, State &st, int indent)
 		}
 		else
 		{
+			if (i > 0 && code[i - 1].opcode == OP_ZERO_PRI && i + 1 < code.size() && code[i + 1].opcode == OP_RETN)
+				st.explicitZero = true;
 			int n = p0;
 			int c = min(n, st.credit);
 			n -= c;
@@ -1456,7 +1487,7 @@ int Decompiler::Instruction (int i, int to, State &st, int indent)
 				last = false;
 		if (!st.pri)
 			AddLine(indent, "return;");
-		else if (!(last && st.pri->isConst && st.pri->value == 0))
+		else if (!(last && st.pri->isConst && st.pri->value == 0 && !st.explicitZero))
 			AddLine(indent, "return " + Use(st.pri)->text + ";");
 		st.terminated = true;
 		break;
@@ -1508,7 +1539,17 @@ int Decompiler::Instruction (int i, int to, State &st, int indent)
 	case OP_AND:			SetPri(st, Bin("&", P_BAND, st.alt, st.pri), indent); break;
 	case OP_OR:				SetPri(st, Bin("|", P_BOR, st.alt, st.pri), indent); break;
 	case OP_XOR:			SetPri(st, Bin("^", P_BXOR, st.alt, st.pri), indent); break;
-	case OP_NOT:			SetPri(st, Not(st.pri), indent); break;
+	case OP_NOT:
+		if (st.pri && Use(st.pri)->notInner)			// not; not = !!x (conversione a booleano): non e' x
+		{
+			ExprP e = Use(st.pri);
+			ExprP n = Unary("!", e);
+			n->notInner = e;
+			SetPri(st, n, indent);
+		}
+		else
+			SetPri(st, Not(st.pri), indent);
+		break;
 	case OP_NEG:			SetPri(st, Unary("-", st.pri), indent); break;
 	case OP_INVERT:			SetPri(st, Unary("~", st.pri), indent); break;
 	case OP_ADD_C:
@@ -1615,6 +1656,16 @@ bool Decompiler::Run (string filename)
 	for (int pass = 0; pass < 2; pass++)
 	{
 		collectVotes = (pass == 0);
+		if (pass == 1)
+		{
+			for (map <int32_t, int>::const_iterator a = stringCandidates.begin(); a != stringCandidates.end(); ++a)
+				for (map <int32_t, int>::const_iterator b = stringCandidates.begin(); b != stringCandidates.end(); ++b)
+					if (a->first != b->first && b->first >= a->first && b->first < a->first + a->second)
+					{
+						overlapping.insert(a->first);
+						overlapping.insert(b->first);
+					}
+		}
 		functions.clear();
 		for (unsigned int i = 0; i < code.size(); i++)
 		{
@@ -1660,7 +1711,7 @@ bool Decompiler::Run (string filename)
 			file << "native " << amx.natives[i].name << "(";
 			int n = nativeArgCount.count(i) ? nativeArgCount[i] : 0;
 			for (int k = 0; k < n; k++)
-				file << (k ? ", " : "") << "a" << k;
+				file << (k ? ", " : "") << (nativeRefs[i].count(k) ? "&a" : "a") << k;
 			file << ");\n";
 		}
 		file << "\n";

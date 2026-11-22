@@ -180,6 +180,8 @@
     <ClInclude Include="TRAOD\CAL\POS_Struct.h" />
     <ClInclude Include="TRAOD\CAL\XXX_Struct.h" />
     <ClInclude Include="TRAOD\EVX\EVX_Struct.h" />
+    <ClInclude Include="TRAOD\PRJ\PRJ_Project.h" />
+    <ClInclude Include="TRAOD\EVX\EVX_Messages.h" />
     <ClInclude Include="TRAOD\EVX\EVX_Functions.h" />
     <ClInclude Include="TRAOD\CSS\CSS_Struct.h" />
     <ClInclude Include="TRAOD\CSS\CSS_Functions.h" />
@@ -258,6 +260,7 @@
     <ClCompile Include="MA\MA_Write_Material_Lambert.cpp" />
     <ClCompile Include="MA\MA_Write_Material_Phong.cpp" />
     <ClCompile Include="MA\MA_Write_Mesh.cpp" />
+    <ClCompile Include="MA\MA_Write_Project.cpp" />
     <ClCompile Include="MA\MA_Write_NurbsSurface.cpp" />
     <ClCompile Include="MA\MA_Write_PointLight.cpp">
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Use</PrecompiledHeader>
@@ -316,6 +319,10 @@
     <ClCompile Include="TRAOD\SCX\Export_SCX.cpp" />
     <ClCompile Include="TRAOD\SCX\SCX_HashNames.cpp" />
     <ClCompile Include="TRAOD\CHR\Export_CHR.cpp" />
+    <ClCompile Include="TRAOD\CHR\CHR_Standalone.cpp" />
+    <ClCompile Include="TRAOD\SCX\SCX_Standalone.cpp" />
+    <ClCompile Include="TRAOD\ZONE\ZONE_Standalone.cpp" />
+    <ClCompile Include="TRAOD\CLN\CLN_Standalone.cpp" />
     <ClCompile Include="TRAOD\CHR\CHR_Read_Skeleton.cpp" />
     <ClCompile Include="TRAOD\CHR\CHR_Read_Attachments.cpp" />
     <ClCompile Include="TRAOD\CHR\CHR_Read_Meshes.cpp" />
@@ -326,6 +333,7 @@
     <ClCompile Include="TRAOD\CAL\Export_CAL.cpp" />
     <ClCompile Include="TRAOD\CAL\CAL_Read_Positions.cpp" />
     <ClCompile Include="TRAOD\EVX\Export_EVX.cpp" />
+    <ClCompile Include="TRAOD\PRJ\PRJ_Project.cpp" />
     <ClCompile Include="TRAOD\CSS\Export_CSS.cpp" />
     <ClCompile Include="FBX\FBX_Write_SkeletalAnimation.cpp" />
     <ClCompile Include="MA\MA_Write_SkeletalAnimation.cpp" />
@@ -348,9 +356,9 @@
     <ClCompile Include="TRAOD\RMX\RMX_Charloc.cpp" />
     <ClCompile Include="TRAOD\RMX\RMX_ActorNames.cpp" />
     <ClCompile Include="TRAOD\RMX\RMX_Light.cpp" />
+    <ClCompile Include="TRAOD\RMX\RMX_Object.cpp" />
     <ClCompile Include="TRAOD\RMX\RMX_Effects.cpp" />
     <ClCompile Include="TRAOD\RMX\RMX_Portal.cpp" />
-    <ClCompile Include="TRAOD\RMX\RMX_PS2_Room_Obj.cpp" />
     <ClCompile Include="TRAOD\RMX\RMX_Read.cpp" />
     <ClCompile Include="TRAOD\RMX\RMX_Water.cpp" />
     <ClCompile Include="TRAOD\ZONE\CheckDoubleSided.cpp" />
@@ -398,4 +406,4 @@
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>
-</Project>
+</Project>

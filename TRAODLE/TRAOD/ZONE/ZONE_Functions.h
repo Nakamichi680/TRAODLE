@@ -2,8 +2,10 @@
 #include "FBX/FBX_Classes.h"
 #include "MA/MA_Classes.h"
 #include "TRAOD/ZONE/ZONE_Struct.h"
+#include "TRAOD/PRJ/PRJ_Project.h"
 #include <map>
 #include <set>
+#include <array>
 
 bool Export_ZONE (string filename);
 
@@ -53,6 +55,7 @@ public:
 	vector <uint32_t> mesh_flags;				// ZONE_OBJECT_INFO.Flags (ZONE_MESHFLAG_*)
 	vector <uint32_t> mesh_alias;				// ZONE_OBJECT_INFO.ParentHash (AliasHash, con ZONE_MESHFLAG_ALIAS)
 	vector <uint32_t> mesh_broken;				// ZONE_OBJECT_INFO.Unknown2 (nBroken)
+	vector <array <float, 6>> mesh_box;		// Bounding box di ogni mesh (ZONE_OBJECT_INFO min, max)
 	vector <vector <ZONE_SlotCommand>> slots;	// Comandi di ogni slot (vuoto = slot vuoto)
 };
 
@@ -93,9 +96,10 @@ MATRIX ZONE_Matrix (const float t[3], const float r[3], const float s[3]);
 
 bool ZONE_ReadObjectData (ifstream &zonefile, string filename, ZONE_ObjectData &data);
 
-bool ZONE_ExportMesh (ifstream &zonefile, const ZONE_ObjectData &data, unsigned int mesh, string name, string parent, string layer, const MATRIX &matrix, ZONE_ObjectExport &out);
+// slot_mesh: posizione della mesh nella lista di comandi dello slot (attributo slotMesh, -1 = fuori da uno slot)
+bool ZONE_ExportMesh (ifstream &zonefile, const ZONE_ObjectData &data, unsigned int mesh, string name, string parent, string layer, const MATRIX &matrix, ZONE_ObjectExport &out, int slot_mesh = -1);
 
-bool ZONE_ExportCollision (ifstream &zonefile, const ZONE_ObjectData &data, unsigned int mesh, string name, string parent, string layer, const MATRIX &matrix, ZONE_ObjectExport &out);
+bool ZONE_ExportCollision (ifstream &zonefile, const ZONE_ObjectData &data, unsigned int mesh, string name, string parent, string layer, const MATRIX &matrix, ZONE_ObjectExport &out, int slot_mesh = -1);
 
 bool ZONE_ExportSlot (ifstream &zonefile, const ZONE_ObjectData &data, unsigned int slot, string root, string layer, ZONE_ObjectExport &out);
 
@@ -104,5 +108,11 @@ vector <pair <int, MATRIX>> ZONE_SlotMeshes (const ZONE_ObjectData &data, unsign
 bool ZONE_ObjectMaterials (string filename, MA_EXPORT &MA);
 
 const ZONE_LevelObjects &ZONE_GetLevelObjects ();
+void ZONE_NoteSlotGroup (unsigned int slot, const string &group);		// Gruppo della scena di zona con la geometria dello slot (il primo esportato: uguale in tutte le zone che lo contengono)
+const map <unsigned int, string> &ZONE_SlotGroups ();
+void ZONE_NoteFake (const PRJ_FAKE &fake);								// Fake letto dal file zona: va nel progetto (righe "fake"), non nella scena
+const vector <PRJ_FAKE> &ZONE_Fakes ();
 
 bool ZONE_Read_Instances (string filename, FBX_EXPORT &FBX, MA_EXPORT &MA);
+
+int Export_SingleZone (const string &zonepath, int renderer);				// TRAODLE.exe --zone <cartella del livello>\<LIVELLO>.Z## [1|2] (ZONE_Standalone.cpp)

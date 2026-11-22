@@ -117,17 +117,22 @@ struct ZONE_OBJECT_INFO			// SIZE: 80 bytes [SRC: tagMESH_HEADER]
 									//		"D_L__COLLISION"). 9287 valori distinti su 20342: le copie hanno lo stesso nome
 	uint32_t null1;					// [OK] Sempre 0 (tranne 1 caso) [SRC: nLOD]
 	uint32_t ZoneHash;				// [OK] Quasi sempre costante nel file e uguale a ZoneHash2 (95%) [SRC: pPCData, puntatore ai dati PC]
+									//		[GARBAGE] Sovrascritto per ogni mesh da mapPlatformBindZoneData (TRAOD_P4.exe)
 	uint32_t Flags;					// [LOG] [SRC: MeshFlags] Bit ZONE_MESHFLAG_*. Bit 0: collisione ("[Collision]"; coincide con
 									//		nBatches = 0 in 20319 casi su 20342). Bit 6 (0x40): presente in tutte le 8741 mesh "dynamic"
 									//		(oggetti) e in 149 altre; 0 nelle 6113 mesh statiche restanti. Combinazioni osservate dei
 									//		bit 3-5: 0x48, 0x50, 0x58, 0x60. "UNLIT" non e' nei flags
 	uint32_t BaseIndex;				// [LOG] [SRC: InstanceBinding] Copie ("Mesh X(i) instance of j"): indice della mesh base, di cui
-									//		usano la geometria. Altrimenti FFFFFFFFh
+									//		usano la geometria. Altrimenti FFFFFFFFh. Il renderer PC disegna la mesh base
+									//		(SYS_DRAW_CRP::AddMesh); la base non e' mai una copia (5784 / 5784)
 	uint32_t CollisionPtr;			// [OK] [SRC: ObjectCollision] Collisioni: uguale a DATA_PTR (0 in 23 casi). Altrimenti 0
 	uint32_t ParentHash;			// [SRC: AliasHash] Nome alternativo della mesh (con ZONE_MESHFLAG_ALIAS): 1 = nessuno. Altrimenti
-									//		un hash: in 3501 casi su 8222 e' l'Hash di un'altra mesh
+									//		un hash: in 3501 casi su 8222 e' l'Hash di un'altra mesh. Letto solo con ZONE_MESHFLAG_ALIAS
+									//		(mapFindAliasMesh)
 	uint32_t CollisionIndex;		// [LOG] [SRC: CollideMeshIdx] Indice della mesh di collisione di questa mesh ("Mesh X bound to
-									//		collision X__COLLISION"), FFFFFFFFh se non ne ha. Le collisioni seguono la mesh (es. porte animate)
+									//		collision X__COLLISION"), FFFFFFFFh se non ne ha. Le collisioni seguono la mesh (es. porte animate).
+									//		Puo' essere una mesh di un altro slot (PARIS1C: le porte degli slot 55-63 usano la collisione
+									//		dello slot 54)
 	uint32_t Unknown2;				// [SRC: nBroken] Numero di versioni "rotte" della mesh (oggetti distruttibili): 0, a volte 1 o 2
 	uint32_t Unknown3;				// [GARBAGE] [SRC: pad[3]] Pochi valori ricorrenti (0x004DC832, 0x004DCE42, ...)
 	uint32_t Unknown4;				// [GARBAGE] [SRC: pad[3]] Pochi valori ricorrenti (0x00BD7168, 0x00BD84C8, 0x00BD6F28)
@@ -150,19 +155,25 @@ oggetti, nessun comando sconosciuto, push/pop sempre bilanciati, profondita' mas
 	Le zone di uno stesso livello condividono la numerazione degli slot; slot vuoti in tutte le zone del livello sono
 	referenziati da 1917 istanze (geometria non presente nel livello).
 Le mesh di collisione fanno parte della gerarchia come quelle visibili (1568/1568 referenziate).
+Il gioco PC accede alle mesh di uno slot per posizione nella lista di comandi (mapGetMeshLocalTrans, mapSetMeshLocalRot,
+...: animazioni degli oggetti) e legge la bounding box (mapObjectGetMinMax, mapObjectGetRadius) e il numero di mesh
+(mapMeshGetNumNodes, 16 bit bassi di Unknown8w). Bounding box = unione dei box delle ZONE_OBJECT_INFO delle mesh (collisioni
+comprese) trasformati dai nodi (11383 / 11383). I 3 float delle mesh sono applicati come rotazione X Y Z
+(SYS_DRAW_CRP::CalculateMeshGroups), sempre 0.
 ------------------------------------------------------------------------------------------------------------------*/
 struct ZONE_PS2_OBJ			// Lunghezza variabile
 {
 	float Unknown1x;				// [OK] Bounding box dell'oggetto: X min
 	float Unknown2y;				// [OK] Y min
 	float Unknown3z;				// [OK] Z min
-	float Unknown4w;				// [?] Intero 0
+	float Unknown4w;				// [OK] Intero: 1 se lo slot contiene collisioni, altrimenti 0 (11387 / 11387)
 	float Unknown5x;				// [OK] X max
 	float Unknown6y;				// [OK] Y max
 	float Unknown7z;				// [OK] Z max
-	float Unknown8w;				// [?] Intero 1
+	float Unknown8w;				// [OK] Intero: numero di collisioni << 16 | numero di mesh (comandi >= 0) (11383 / 11387,
+									//		gli altri 4 sono slot senza mesh)
 	int Obj_ID;						// [OK] Comando (vedi sopra)
-	float Xrot;						// [OK] Mesh: sempre 0 (padding, NON e' una rotazione)
+	float Xrot;						// [OK] Mesh: sempre 0 (il gioco PC li applica come rotazione, CalculateMeshGroups)
 	float Yrot;
 	float Zrot;
 };
@@ -345,6 +356,8 @@ struct ZONE_FAKES_HEADER			// SIZE: 16 bytes
 /*------------------------------------------------------------------------------------------------------------------
 Fake: oggetto di sfondo lontano (skyline, ...) [SRC: tagMAP_SCENERY, come RMX_PS2_ROOM_OBJ]. Viene disegnato solo se il
 bit Index e' a 1 nella maschera dei Fakes della stanza corrente (RMX_ROOM.Offset33, FakeVisibility; mapDrawFakes).
+Il gioco PC legge solo BegPrev / BegNext (mapZoneBindFakes), Unknown1, posizione, scala, il bit 8 di Static_FollowCam
+e Fake_List_Index (SYS_DRAW_CRP::CalculateFakes): hash, rotazione, bounding box e BegPrev2 non sono letti.
 ------------------------------------------------------------------------------------------------------------------*/
 struct ZONE_FAKES_ELEMENT			// SIZE: 144 bytes
 {
@@ -360,18 +373,18 @@ struct ZONE_FAKES_ELEMENT			// SIZE: 144 bytes
     float Ypos;												// Y position of the center of the fake
     float Zpos;												// Z position of the center of the fake
 	float Wpos;						// Always 0x0000803F
-	uint32_t Unknown2;				// Always 0
-	uint32_t Unknown3;				// Variable 0 or 0x00000080
-	char null6[24];					// Always 0
+	uint32_t Unknown2;				// [SRC: rot.x] Sempre 0
+	uint32_t Unknown3;				// [SRC: rot.y] 0 o -0.0 (0x80000000)
+	char null6[24];					// Always 0 [SRC: rot.z, rot.w, vel]
 	float Xscal;
     float Yscal;
     float Zscal;
-	char null7[8];					// Always 0
+	char null7[8];					// Always 0 [SRC: scl.w, type]
 	uint32_t Unknown4;				// [SRC: Hash] Hash del nome del nodo
 	uint32_t Unknown5;				// Sempre 0A000000h [SRC: NodeType = 10]
 	uint32_t Static_FollowCam;		// [SRC: NodeFlags] Se 4 oggetto statico, se 8 l'oggetto si sposta seguendo la telecamera
 									//		(mapDrawFakes: posizione relativa alla telecamera)
-	float BB_Xmin;						// Bounding box X min
+	float BB_Xmin;						// [SRC: Min] Bounding box nel mondo delle mesh dello slot (verificato su PARIS1C)
     float BB_Ymin;						// Bounding box Y min
     float BB_Zmin;						// Bounding box Z min
 	uint16_t Unknown6;					// [SRC: Validate]
@@ -379,5 +392,5 @@ struct ZONE_FAKES_ELEMENT			// SIZE: 144 bytes
 	float BB_Xmax;						// Bounding box X max
     float BB_Ymax;						// Bounding box Y max
     float BB_Zmax;						// Bounding box Z max
-	uint32_t BegPrev2;					// [SRC: pRef, puntatore runtime]
+	uint32_t BegPrev2;					// [SRC: pRef, puntatore runtime] Valore casuale negli originali, non letto dal gioco PC
 };

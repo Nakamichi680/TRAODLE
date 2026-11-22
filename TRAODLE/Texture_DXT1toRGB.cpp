@@ -26,12 +26,22 @@ void Texture_DXT1toRGB (unsigned int Xsize, unsigned int Ysize, char* input_buff
 			c1r = ((c1 >> 11) * 527 + 23) >> 6;
 			c1g = (((c1 >> 5) & 0b111111) * 259 + 33) >> 6;
 			c1b = ((c1 & 0b11111) * 527 + 23) >> 6;
-			c2r = (unsigned char)(0.6666667 * c0r + 0.3333333 * c1r);
-			c2g = (unsigned char)(0.6666667 * c0g + 0.3333333 * c1g);
-			c2b = (unsigned char)(0.6666667 * c0b + 0.3333333 * c1b);
-			c3r = (unsigned char)(0.6666667 * c1r + 0.3333333 * c0r);
-			c3g = (unsigned char)(0.6666667 * c1g + 0.3333333 * c0g);
-			c3b = (unsigned char)(0.6666667 * c1b + 0.3333333 * c0b);
+			if (c0 > c1)							// 4 colori
+			{
+				c2r = (unsigned char)(0.6666667 * c0r + 0.3333333 * c1r);
+				c2g = (unsigned char)(0.6666667 * c0g + 0.3333333 * c1g);
+				c2b = (unsigned char)(0.6666667 * c0b + 0.3333333 * c1b);
+				c3r = (unsigned char)(0.6666667 * c1r + 0.3333333 * c0r);
+				c3g = (unsigned char)(0.6666667 * c1g + 0.3333333 * c0g);
+				c3b = (unsigned char)(0.6666667 * c1b + 0.3333333 * c0b);
+			}
+			else									// c0 <= c1: 3 colori (media) + nero (trasparente nel gioco)
+			{
+				c2r = (c0r + c1r) / 2;
+				c2g = (c0g + c1g) / 2;
+				c2b = (c0b + c1b) / 2;
+				c3r = c3g = c3b = 0;
+			}
 
 			// Estrazione indici pixels
 			indextable[0].push_back(row1 & 0b11);

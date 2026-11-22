@@ -277,3 +277,10 @@ TRAODLE/TRAOD/Reference/Tools/ScriptProducer/*
 !TRAODLE/TRAOD/Reference/Tools/ScriptProducer/ScriptProducerDlg.h
 Tools/Analysis/
 Docs/src/
+
+# Strumenti e sorgenti originali di Core Design (e il visualizzatore delle risorse costruito per leggerli): materiale di consultazione, 800+ MB, non fanno parte del progetto
+Docs/Tools/
+
+# Documentazione sui formati (Word / PDF): generata o raccolta in locale, non fa parte del codice
+Docs/*.docx
+Docs/*.pdf

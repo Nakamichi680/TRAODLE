@@ -328,6 +328,11 @@ void MA_Write_Mesh (const Mesh& mesh, MA_EXPORT &MA)
 	if (mesh.parent.size() > 0)
 		out << " -p \"" << mesh.parent << "\"";
 	out << ";\n";
+	if (mesh.pivot_flag)																			// Rotate e scale pivot (es. box delle stanze, scalati intorno al centro)
+	{
+		out << "	setAttr \".rp\" -type \"double3\" " << MA_Float(mesh.pivot.x) << " " << MA_Float(mesh.pivot.y) << " " << MA_Float(mesh.pivot.z) << ";\n";
+		out << "	setAttr \".sp\" -type \"double3\" " << MA_Float(mesh.pivot.x) << " " << MA_Float(mesh.pivot.y) << " " << MA_Float(mesh.pivot.z) << ";\n";
+	}
 	MA_Write_Attributes(out, mesh.int_attributes, mesh.float_attributes, mesh.string_attributes);	// Extra Attributes del transform
 	// Le mesh deformate da uno scheletro hanno la geometria nella shape intermedia "ShapeOrig", che alimenta lo skinCluster
 	bool skinned = !mesh.Skin.empty();
@@ -503,7 +508,7 @@ void MA_Write_Mesh (const Mesh& mesh, MA_EXPORT &MA)
 			out << "\".vt[" << n1 << ":" << n2 << "]\" ";
 		for (i = n1; i <= n2; i++)
 		{
-			out << " " << mesh.X[i] << " " << mesh.Y[i] << " " << mesh.Z[i];		// Scrive i valori
+			out << " " << MA_Float(mesh.X[i]) << " " << MA_Float(mesh.Y[i]) << " " << MA_Float(mesh.Z[i]);		// Scrive i valori
 			if ((i + 1) % 5 == 0 && i != n2)										// Va a capo ogni 5
 				out << "\n		";
 		}

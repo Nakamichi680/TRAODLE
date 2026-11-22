@@ -63,11 +63,13 @@ bool CHR_Read_Attachments (ifstream &chrfile, const CHR_HEADER &chr_header, stri
 	auto Get = [&](size_t o) { uint32_t v = 0; if (o + 4 <= data.size()) memcpy(&v, &data[o], 4); return v; };
 	set <string> used;
 	size_t o = chr_header.HeaderSize;
+	int slot = -1;													// Indice della voce (CHR_ATTACH_GROUP, vuote comprese)
 	while (o + sizeof(CHR_ATTACH_GROUP) <= data.size())
 	{
 		CHR_ATTACH_GROUP group;
 		memcpy(&group, &data[o], sizeof(group));
 		o += sizeof(group);
+		slot++;
 		if (group.nNodes == 0)
 			continue;
 		if (group.nNodes > 100)
@@ -141,6 +143,22 @@ bool CHR_Read_Attachments (ifstream &chrfile, const CHR_HEADER &chr_header, stri
 			RA.m30 = RA.m31 = RA.m32 = 0;
 			mathMatrixDecompose(RA, &tr, &rot, &sc);
 			t.rotate_axis = rot;
+			// Dati esatti per TRAODLI: indice del nodo, voce del gruppo, flag, nome, quaternione e rotate axis (se non e'
+			// esattamente l'identita')
+			t.int_attributes.push_back(make_pair(string("chrAttach"), (int)skeleton.attachments.size()));
+			t.int_attributes.push_back(make_pair(string("chrAttachSlot"), slot));
+			t.int_attributes.push_back(make_pair(string("chrAttachFlags"), (int)flags));
+			t.string_attributes.push_back(make_pair(string("chrAttachName"), name));
+			t.string_attributes.push_back(make_pair(string("chrAttachQuat"), CHR_Floats(node.Rotate, 4)));
+			bool exact_identity = true;
+			for (int i = 0; i < 16; i++)
+			{
+				uint32_t bits;
+				memcpy(&bits, &node.RotateOrient[i], 4);
+				exact_identity &= bits == ((i % 5 == 0) ? 0x3F800000u : 0u);
+			}
+			if (!exact_identity)
+				t.string_attributes.push_back(make_pair(string("rotateOrient"), CHR_Floats(node.RotateOrient, 16)));
 
 			// Matrice locale come Maya: Tr(-SP) S Tr(SP) Tr(ST) Tr(-RP) RA R Tr(RP) Tr(RT) Tr(T)
 			MATRIX S;

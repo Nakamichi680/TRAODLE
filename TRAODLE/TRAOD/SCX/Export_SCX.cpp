@@ -12,8 +12,11 @@ Esporta gli script contenuti in un file SCX. Per ogni script vengono salvati nel
  - il file AMX originale (.amx)
  - il disassemblato (.asm)
  - lo pseudo-codice Pawn decompilato (.p)
-In piu' viene salvato NOMELIVELLO_SCRIPTS.txt con l'elenco degli oggetti del livello che eseguono ogni script.
+Gli oggetti del livello che eseguono ogni script (SCX_IndexText, righe "script<TAB>oggetti") vanno nella sezione script_owners del progetto (.PRJ).
 ------------------------------------------------------------------------------------------------------------------*/
+string SCX_IndexText;													// Ultimo elenco script / proprietari esportato
+
+
 bool Export_SCX (string filename)
 {
 	msg(msg::TGT::FILE_CONS, msg::TYP::LOG) << "Reading " << filename;
@@ -87,8 +90,7 @@ bool Export_SCX (string filename)
 		}
 	}
 	string basename = filename.substr(0, filename.find(".SCX"));
-	ofstream index(basename + "_SCRIPTS.txt");					// Elenco degli script con gli oggetti che li eseguono
-	index << "Script\tObjects\n";											// Script: nome originale se noto (log di WorldEdit), altrimenti hash
+	string index_text;													// Script e oggetti che li eseguono: nome originale se noto (log di WorldEdit), altrimenti hash; va nel progetto (sezione script_owners)
 	bool result = true;
 	streamoff pos = sizeof(SCX_HEADER);
 	for (unsigned int s = 0; s < scx_header.nScriptFiles; s++)
@@ -132,7 +134,7 @@ bool Export_SCX (string filename)
 			else
 				ssowners << "0x" << hex << uppercase << setw(8) << setfill('0') << h;
 		}
-		index << scriptname << "\t" << (ssowners.tellp() > 0 ? ssowners.str() : "-") << "\n";
+		index_text += scriptname + "\t" + (ssowners.tellp() > 0 ? ssowners.str() : string("-")) + "\n";
 		if (ssowners.tellp() > 0)
 			msg(msg::TGT::FILE_CONS, msg::TYP::LOG) << scriptname << " is run by: " << ssowners.str();
 
@@ -170,7 +172,6 @@ bool Export_SCX (string filename)
 
 		pos += scx_entry.Size;
 	}
-	index.close();
-	msg(msg::TGT::FILE_CONS, msg::TYP::LOG) << "Output filename: " << basename << "_SCRIPTS.txt";
+	SCX_IndexText = index_text;												// Va nel progetto (sezione script_owners di Export_LevelProject)
 	return result;
 }

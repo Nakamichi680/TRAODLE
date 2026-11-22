@@ -49,13 +49,16 @@ bool ZONE_Read_Items (string filename, FBX_EXPORT &FBX, MA_EXPORT &MA)
 		ZONE_ObjectExport item;
 		Transform root;
 		root.name = name.str();
-		root.layer = items_layer.name;
+		root.layer.clear();
 		root.translate_flag = true;
 		root.int_attributes.push_back(make_pair(string("objectSlot"), (int)s));
 		item.groups.push_back(root);
 		ok &= ZONE_ExportSlot(zonefile, data, s, root.name, items_layer.name, item);
 		if (!item.meshes.empty())
+		{
 			Items.push_back(item);
+			ZONE_NoteSlotGroup(s, root.name);
+		}
 	}
 	for (unsigned int m = 0; m < data.mesh_offsets.size(); m++)
 	{
@@ -66,7 +69,7 @@ bool ZONE_Read_Items (string filename, FBX_EXPORT &FBX, MA_EXPORT &MA)
 		ZONE_ObjectExport item;
 		Transform root;
 		root.name = name.str();
-		root.layer = items_layer.name;
+		root.layer.clear();
 		root.translate_flag = true;
 		item.groups.push_back(root);
 		ok &= ZONE_ExportMesh(zonefile, data, m, root.name + "_M" + to_string(m), root.name, items_layer.name, MATRIX(), item);

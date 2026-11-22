@@ -32,7 +32,7 @@ static string AOD_Upper (string s)
 }
 
 
-static const AOD_NameDictionary &AOD_Names ()
+static AOD_NameDictionary &AOD_Names ()
 {
 	static AOD_NameDictionary dictionary;
 	static bool loaded = false;
@@ -144,6 +144,28 @@ const map <uint32_t, string> &AOD_NodeNames ()
 const map <uint32_t, string> &AOD_EventNames ()
 {
 	return AOD_Names().events;
+}
+
+
+/*------------------------------------------------------------------------------------------------------------------
+Stringhe del file nascosto reGMX_filelist di un GMX scritto da TRAODLI: ogni stringa e' esattamente quella di cui il
+gioco contiene l'hash (gia' in maiuscolo dove la regola lo richiede), quindi hash = GetHashValue(stringa) per nodi,
+stanze, mesh e gruppi di eventi. Vengono aggiunte solo per gli hash che il dizionario non conosce: i nomi originali
+restano invariati, i nomi nuovi o modificati in Maya vengono recuperati.
+------------------------------------------------------------------------------------------------------------------*/
+void AOD_AddLevelNames (const vector <string> &strings)
+{
+	AOD_NameDictionary &dictionary = AOD_Names();
+	unsigned int added = 0;
+	for (const string &s : strings)
+	{
+		uint32_t hash = (uint32_t)GetHashValue(s.c_str());
+		bool node = dictionary.nodes.insert(make_pair(hash, s)).second;
+		bool mesh = dictionary.meshes.insert(make_pair(hash, s)).second;
+		bool event = dictionary.events.insert(make_pair(hash, s)).second;
+		added += node || mesh || event;
+	}
+	msg(msg::TGT::FILE, msg::TYP::LOG) << "reGMX_filelist: " << strings.size() << " strings, " << added << " added to the names dictionary.";
 }
 
 

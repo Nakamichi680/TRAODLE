@@ -1,11 +1,13 @@
 #include "stdafx.h"
 #include "TRAOD/ZONE/ZONE_Struct.h"
 #include "TRAOD/ZONE/ZONE_Functions.h"
+#include "TRAOD/RMX/RMX_Functions.h"
+#include <set>
 
 
 /*------------------------------------------------------------------------------------------------------------------
-Esporta i Fakes del file ZONE (lista ZONE_FAKES_ELEMENT dopo EOF_PTR): ogni Fake istanzia l'oggetto di uno slot
-(Fake_List_Index) con la sua posizione e scala, con la gerarchia dello slot (vedi ZONE_ExportSlot).
+Esporta i Fakes del file ZONE (lista ZONE_FAKES_ELEMENT dopo EOF_PTR): ogni Fake usa l'oggetto di uno slot
+(Fake_List_Index) con la sua posizione e scala, che vanno nel progetto (righe "fake"); nella scena della zona va la sola geometria dello slot (libreria, come gli oggetti).
 Layer: NOMELIVELLO_Z&&_Fakes.
 ------------------------------------------------------------------------------------------------------------------*/
 bool ZONE_Read_Fakes (string filename, FBX_EXPORT &FBX, MA_EXPORT &MA)
@@ -34,6 +36,9 @@ bool ZONE_Read_Fakes (string filename, FBX_EXPORT &FBX, MA_EXPORT &MA)
 
 	bool ok = true;
 	unsigned int exported = 0;
+	const ZONE_LevelObjects &level = ZONE_GetLevelObjects();
+	int zone_index = atoi(data.zonename.substr(1).c_str());
+	set <unsigned int> done;
 	for (unsigned int guard = 0; fake != 0 && guard < 100000; guard++)
 	{
 		ZONE_FAKES_ELEMENT element;
@@ -66,21 +71,31 @@ bool ZONE_Read_Fakes (string filename, FBX_EXPORT &FBX, MA_EXPORT &MA)
 
 		if (element.Fake_List_Index < data.slots.size() && !data.slots[element.Fake_List_Index].empty())
 		{
-			stringstream name;
-			name << AOD_IO.levelname << "_" << data.zonename << "_FAKE_" << element.Fake_List_Index;
-			ZONE_ObjectExport object;
-			Transform root;
-			root.name = name.str();
-			root.layer = layer.name;
-			root.translate_flag = root.scale_flag = true;
-			root.tX = element.Xpos;		root.tY = element.Ypos;		root.tZ = element.Zpos;
-			root.sX = element.Xscal;	root.sY = element.Yscal;	root.sZ = element.Zscal;
-			root.int_attributes.push_back(make_pair(string("objectSlot"), (int)element.Fake_List_Index));
-			root.int_attributes.push_back(make_pair(string("fakeIndex"), (int)element.Unknown1));	// UserPad: bit della maschera fakeVisibility
-			root.int_attributes.push_back(make_pair(string("followCamera"), element.Static_FollowCam & 8 ? 1 : 0));
-			object.groups.push_back(root);
-			ok &= ZONE_ExportSlot(zonefile, data, element.Fake_List_Index, root.name, layer.name, object);
-			object.PushTo(FBX, MA);
+			// Il Fake e' una riga del progetto (PRJ_FAKE: indice, zona, slot, posizione, scala, flag): la mesh e' quella dello slot (libreria della zona,
+			// una sola copia per slot, all'origine). Se lo slot e' gia' esportato come oggetto interattivo (ZONE_Read_Instances) non si esporta altro
+			PRJ_FAKE fk;
+			fk.index = (int)element.Unknown1;
+			fk.zone = zone_index;
+			fk.slot = element.Fake_List_Index;
+			fk.pos[0] = element.Xpos;	fk.pos[1] = element.Ypos;	fk.pos[2] = element.Zpos;
+			fk.scale[0] = element.Xscal;	fk.scale[1] = element.Yscal;	fk.scale[2] = element.Zscal;
+			fk.follow = (element.Static_FollowCam & 8) != 0;
+			fk.hash = RMX_HashLabel(element.Unknown4);
+			ZONE_NoteFake(fk);
+			bool object_slot = any_of(level.instances.begin(), level.instances.end(), [&](const ZONE_Instance &i) { return i.zone == zone_index && i.interactive && i.slot == element.Fake_List_Index; });
+			if (!object_slot && done.insert(element.Fake_List_Index).second)
+			{
+				stringstream name;
+				name << AOD_IO.levelname << "_" << data.zonename << "_FAKE_" << element.Fake_List_Index;
+				ZONE_ObjectExport object;
+				Transform root;
+				root.name = name.str();
+				root.layer.clear();
+				object.groups.push_back(root);
+				ok &= ZONE_ExportSlot(zonefile, data, element.Fake_List_Index, root.name, layer.name, object);
+				ZONE_NoteSlotGroup(element.Fake_List_Index, root.name);
+				object.PushTo(FBX, MA);
+			}
 			exported++;
 		}
 		else

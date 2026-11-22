@@ -15,6 +15,7 @@
 #include "TRAOD/RMX/RMX_Functions.h"
 #include "TRAOD/CLN/CLN_Functions.h"
 #include "TRAOD/CLZ/CLZ_Functions.h"
+#include "MA/MA_Functions.h"
 #include "TRAOD Remastered/MESH/MESH_Functions.h"
 AOD_IO_CLASS AOD_IO;							// Classe Input/Output globale per AoD
 AODRemastered_IO_CLASS AODRemastered_IO;		// Classe Input/Output globale per AoD Remastered
@@ -34,6 +35,22 @@ int main(int argc, char **argv)
 	chrono::steady_clock::time_point begin;
 	msgInit();
 	//FindBestThreadNumber();
+	if (argc >= 3 && string(argv[1]) == "--cln")					// Il solo file delle collisioni, senza console (level editor)
+		return Export_SingleCLN(argv[2]);
+	if (argc >= 3 && string(argv[1]) == "--zone")					// Una sola zona, senza console (level editor)
+		return Export_SingleZone(argv[2], argc >= 4 ? atoi(argv[3]) : 1);
+	if (argc >= 4 && string(argv[1]) == "--chr")					// Un solo CHR, senza console (level editor)
+		return Export_SingleCHR(argv[2], argv[3], argc >= 5 ? atoi(argv[4]) : 1);
+	if (argc >= 4 && string(argv[1]) == "--scx")					// Un solo SCX, senza console (level editor)
+		return Export_SingleSCX(argv[2], argv[3], argc >= 5 ? argv[4] : string(), argc >= 6 ? argv[5] : string());
+	if (argc >= 4 && string(argv[1]) == "--amx")					// Un solo AMX: asm e p (level editor)
+		return Export_SingleAMX(argv[2], argv[3]);
+	if (argc >= 4 && string(argv[1]) == "--hashnames")
+		return Export_HashNames(argv[2], argv[3]);
+	if (argc >= 4 && string(argv[1]) == "--asm")					// Un solo .asm: p (level editor)
+		return Export_SingleASM(argv[2], argv[3]);
+	if (argc >= 4 && string(argv[1]) == "--cal")					// Un solo CAL, senza console (level editor)
+		return Export_SingleCAL(argv[2], argv[3]);
 
 	int mode;			// 0 = Tomb Raider Anniversary Edition, 1 = Tomb Raider The Angel of Darkness, 2 = AoD Remastered MESH Exporter
 
@@ -155,8 +172,6 @@ int main(int argc, char **argv)
 			CreateDirectory(AOD_IO.folder_zones_lpwstr, NULL);			// Crea la cartella \NOMELIVELLO\Zones
 		if (AOD_IO.SearchFileInGMXList("", AoDFileType::CHR))
 			CreateDirectory(AOD_IO.folder_characters_lpwstr, NULL);		// Crea la cartella \NOMELIVELLO\Characters
-		if (AOD_IO.SearchFileInGMXList("", AoDFileType::TMT))
-			CreateDirectory(AOD_IO.folder_blendshapes_lpwstr, NULL);	// Crea la cartella \NOMELIVELLO\Blendshapes
 		if (AOD_IO.SearchFileInGMXList("", AoDFileType::CAL) || AOD_IO.SearchFileInGMXList("", AoDFileType::POS) ||
 			AOD_IO.SearchFileInGMXList("", AoDFileType::XXX) || AOD_IO.SearchFileInGMXList("", AoDFileType::TMS))
 			CreateDirectory(AOD_IO.folder_animations_lpwstr, NULL);		// Crea la cartella \NOMELIVELLO\Animations
@@ -238,6 +253,8 @@ int main(int argc, char **argv)
 		}
 		if (!Export_CutsceneScenes())								// Scena unica di ogni filmato (attori, oggetti, telecamera)
 			msg(msg::TGT::FILE_CONS, msg::TYP::ERR) << "Cutscene scenes exporting completed with error(s)";
+		if (!Export_LevelProject())									// Scena master con i riferimenti a tutte le scene
+			msg(msg::TGT::FILE_CONS, msg::TYP::ERR) << "Level project scene exporting completed with error(s)";
 		msg(msg::TGT::FILE, msg::TYP::LOG) << "*********************************";
 		msg(msg::TGT::FILE, msg::TYP::LOG) << "*      Exporting files END      *";
 		msg(msg::TGT::FILE, msg::TYP::LOG) << "*********************************";

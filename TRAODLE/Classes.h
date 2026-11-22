@@ -58,8 +58,6 @@ public:
 	string folder_zones;								// Cartella in cui verranno salvate le zone con backslash \ alla fine del nome
 	LPWSTR folder_rooms_lpwstr = new TCHAR[MAX];		// Cartella in cui verranno salvate le stanze (file RMX)
 	string folder_rooms;								// Cartella in cui verranno salvate le stanze (file RMX) con backslash \ alla fine del nome
-	LPWSTR folder_blendshapes_lpwstr = new TCHAR[MAX];	// Cartella in cui verranno salvati i blendshapes
-	string folder_blendshapes;							// Cartella in cui verranno salvati i blendshapes con backslash \ alla fine del nome
 	LPWSTR folder_collisions_lpwstr = new TCHAR[MAX];	// Cartella in cui verranno salvate le collisioni
 	string folder_collisions;							// Cartella in cui verranno salvate le collisioni con backslash \ alla fine del nome
 	LPWSTR folder_characters_lpwstr = new TCHAR[MAX];	// Cartella in cui verranno salvati i personaggi
@@ -494,6 +492,9 @@ public:
 	bool bindmatrix_flag = false;		// Se vero, BindMatrix contiene la matrice globale del joint nella posa di bind (necessaria per lo skinning)
 	float BindMatrix[16];				// Matrice globale di bind (convenzione a vettore riga, scritta per righe: traslazione negli elementi 12-14)
 	string LabelName = "";				// Il LabelName viene usato solo LabelType è su Other
+	vector <pair <string, int>> int_attributes;			// Attributi personalizzati come in Transform (nome, valore)
+	vector <pair <string, string>> string_attributes;
+	vector <pair <string, float>> float_attributes;
 };
 
 
@@ -567,6 +568,9 @@ public:
 	float Decay_Near_End = 0;			// Per luce più diffusa in Arnolds impostare come Attenuation_Far_End
 	float Decay_Far_Start = 0;			// Dove la luce inizia a sbiadirsi
 	float Decay_Far_End = 0;			// Distanza massima raggiunta dalla sfera di luce
+	vector <pair <string, int>> int_attributes;			// Attributi personalizzati come in Transform (nome, valore)
+	vector <pair <string, string>> string_attributes;
+	vector <pair <string, float>> float_attributes;
 };
 
 
@@ -708,6 +712,8 @@ public:
 	bool doublesided = true;
 	bool multimaterial = false;
 	bool displacement = false;
+	bool pivot_flag = false;		// Vero se il transform ha rotate e scale pivot in pivot (solo file MA)
+	Vec3 pivot;
 	vector <float> X;
     vector <float> Y;
     vector <float> Z;

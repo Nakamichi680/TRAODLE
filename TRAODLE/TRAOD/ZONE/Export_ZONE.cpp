@@ -28,6 +28,22 @@ bool Export_ZONE (string filename)
 	if (!ZONE_Read_Textures(filename, RMX_Rooms, FBX, MA))		// Esportazione textures ed aggiunta nei vettori FBX e MA
 		return false;
 
+	// Tutto il contenuto della zona (stanze, oggetti, istanze, fakes, items) sta sotto un unico gruppo NOMELIVELLO_Z<nn> (solo file MA): il
+	// file di progetto (PRJ) associa l'ID della zona a questo gruppo, che nel level editor puo' poi avere qualsiasi nome
+	{
+		string group_zone = filename;
+		group_zone.erase(0, (group_zone.find(".Z") + 1));
+		Transform group;
+		group.name = AOD_IO.levelname + "_" + group_zone;
+		for (Transform &t : MA.Transform)
+			if (t.parent.empty())
+				t.parent = group.name;
+		for (Mesh &m : MA.Mesh)
+			if (m.parent.empty())
+				m.parent = group.name;
+		MA.Transform.insert(MA.Transform.begin(), group);
+	}
+
 	SetCurrentDirectory(AOD_IO.folder_zones_lpwstr);			// \NOMELIVELLO\Zones
 	string zone = filename;
 	zone.erase(0, (zone.find(".Z") + 1));						// Z&&

@@ -21,7 +21,7 @@ void Export_Element (atomic_int &ActiveThreads,
 
 	Mesh element;				// Classe provvisoria contente i valori letti dal file ZONE. Va copiata nell'apposito array FBX e/o MA al termine dell'estrazione
 	stringstream ssname, ssparent;
-	ssname << "ROOM_" << r << "_OBJ_" << el;
+	ssname << "ROOM_" << r << "_MESH_" << el;
 	ssparent << "ROOM_" << r << "_" << std::hex << RoomID << std::dec;
 	element.name = ssname.str();
 	element.parent = ssparent.str();

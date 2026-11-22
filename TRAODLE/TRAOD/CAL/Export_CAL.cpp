@@ -467,6 +467,7 @@ public:
 	string tmt;								// TMT applicato al volto (vuoto se nessuno)
 	vector <Mesh> meshes;					// Mesh con il blend shape (target del TMT applicato)
 	vector <BlendShapeAnimation> anims;		// Sequenze facciali (file TMS e ".3") del TMT applicato
+	Transform node;							// Dati del TMT applicato per TRAODLI (CHR_MorphNode)
 };
 
 
@@ -496,7 +497,11 @@ static CAL_Facial CAL_ReadFacial (const CAL_Character &character, string preferr
 			if (m.second.used)
 			{
 				if (facial.tmt.empty() || m.second.name == preferred)
+				{
 					facial.tmt = m.second.name;
+					facial.node = CHR_MorphNode(m.second, "", "");
+					facial.node.string_attributes.push_back(make_pair(string("tmtCharacter"), character.name));
+				}
 				vector <BlendShapeAnimation> anims = CHR_Read_FacialAnimations(m.second, character.name);
 				facial.anims.insert(facial.anims.end(), anims.begin(), anims.end());
 			}
@@ -538,7 +543,7 @@ viene spostato per ogni frame nella posizione nel mondo indicata, con la visibil
 Nomi delle animazioni di tutti i CAL del livello (animID -> nome), letti una volta: servono per i FIRE_ANIM_TRIGGER, che
 avviano animazioni di altri CAL (es. GENERIC_FEMALE_NOD nei dialoghi).
 ------------------------------------------------------------------------------------------------------------------*/
-static const map <uint32_t, string> &CAL_LevelAnimationNames ()
+const map <uint32_t, string> &CAL_LevelAnimationNames ()
 {
 	static map <uint32_t, string> names;
 	static bool loaded = false;
@@ -1289,7 +1294,8 @@ bool Export_CAL (string filename)
 		for (vector <float> &w : face.weight)
 			w.resize(face.nFrames, w.empty() ? 0 : w.back());
 		CAL_AnimationEvents(data, anim, character.skeleton.joint_name, hash_names, skanim);	// Suoni, animazioni sovrapposte, effetti
-		MA_Write_SkeletalAnimationFile(skanim, "../../Characters/" + character.name + ".MA", face.meshes.empty() ? nullptr : &face, face_targets);	// Stesso nome scritto da MA_Export
+		MA_Write_SkeletalAnimationFile(skanim, "../../Characters/" + character.name + ".MA", face.meshes.empty() ? nullptr : &face, face_targets,
+			face_targets ? &facial_cutscene.node : nullptr);		// Stesso nome scritto da MA_Export
 		FBX.SkeletalAnimation.push_back(move(skanim));
 		exported++;
 	}

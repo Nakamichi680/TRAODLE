@@ -20,8 +20,10 @@
 		Per ogni gruppo: uint32_t nMessages + EVX_MESSAGE x nMessages, all'offset indicato nella tabella
 		All'offset EVX_HEADER.Size: EVX_TEMPLATES_HEADER + EVX_OBJTEMPLATE x nTemplates (Object Template degli oggetti
 		interattivi, indicizzati da RMX_OBJECT.ObjectIndex) [SRC: tagMAP_OBJTEMPLATE][OK: 57 file, nTemplates = massimo
-		ObjectIndex + 1 in tutti i livelli], seguiti da altri dati (template delle porte, non decodificati)
-		Padding fino a multiplo di 2048 bytes
+		ObjectIndex + 1 in tutti i livelli] + EVX_DOORTEMPLATE x nDoorTemplates (template delle porte, indicizzati da
+		EVX_OBJTEMPLATE.DoorClass) [SRC: Debug.elf mapBindTemplateFile, mapGetObjDoorTemplate]
+		Padding fino a multiplo di 2048 bytes [GARBAGE]: residui di memoria dell'editor in 54 file su 57
+	Tra l'ultimo gruppo e EVX_HEADER.Size: zeri fino a multiplo di 16 bytes [OK: 57 file]
 
 	Gruppi presenti in tutti i livelli [OK]: 0x7582915E (NM_OPEN), 0xC1617B88 (NM_CLOSE), 0xB9863743 (NM_UNLOCK), con un
 	solo messaggio inviato al nodo stesso: i gruppi standard di porte e oggetti apribili.
@@ -31,7 +33,7 @@
 struct EVX_HEADER				// SIZE: 12 bytes
 {
 	uint32_t Version;					// [OK] Sempre 8
-	uint32_t Size;						// [OK] Dimensione dei dati (header compreso; in 5 file 12 bytes oltre l'ultimo gruppo)
+	uint32_t Size;						// [OK] Offset di EVX_TEMPLATES_HEADER: fine dell'ultimo gruppo arrotondata a 16 bytes
 	uint32_t nGroups;					// [OK] Numero di gruppi di eventi
 };
 static_assert(sizeof(EVX_HEADER) == 12, "EVX_HEADER deve essere 12 bytes");
@@ -59,7 +61,7 @@ static_assert(sizeof(EVX_MESSAGE) == 12, "EVX_MESSAGE deve essere 12 bytes");
 struct EVX_TEMPLATES_HEADER		// SIZE: 16 bytes
 {
 	uint32_t nTemplates;				// [OK] Numero di EVX_OBJTEMPLATE
-	uint32_t Unknown1;					// [?] Minore o uguale a nTemplates (forse il numero di template delle porte, MAP_DOORTEMPLATE)
+	uint32_t nDoorTemplates;			// [SRC][OK] Numero di EVX_DOORTEMPLATE (mapBindTemplateFile)
 	uint32_t pad[2];					// [OK] Sempre 0
 };
 static_assert(sizeof(EVX_TEMPLATES_HEADER) == 16, "EVX_TEMPLATES_HEADER deve essere 16 bytes");
@@ -84,6 +86,23 @@ struct EVX_OBJTEMPLATE			// SIZE: 96 bytes [SRC: tagMAP_OBJTEMPLATE]. Object Tem
 										//		"__NULL__" se l'oggetto non e' animato. Le mesh sono quelle dello slot del RMX_OBJECT
 };
 static_assert(sizeof(EVX_OBJTEMPLATE) == 96, "EVX_OBJTEMPLATE deve essere 96 bytes");
+
+
+struct EVX_DOORTEMPLATE			// SIZE: 160 bytes [SRC: tagMAP_DOORTEMPLATE]. Animazioni di Lara e dell'oggetto per porte e interruttori
+{
+	uint32_t AnimHash[24];				// [SRC] Hash (animID dei CAL) delle animazioni, 0 se nessuna, nell'ordine di EVX_DoorAnimNames
+	uint32_t NoSequencedAnim;			// [SRC][OK] bNoSequencedAnim, sempre 0
+	uint32_t Pad[3];					// [SRC][OK] BastardPad, sempre 0
+	float AnimOffset[4];				// [SRC] Posizione di Lara rispetto all'oggetto per l'animazione (es. -337 168 0 0)
+	char DBName[32];					// [SRC] Nome del template nel database dell'editor (es. "Lara push door left"); in 1 file un
+										//		byte residuo dopo il terminatore
+};
+static_assert(sizeof(EVX_DOORTEMPLATE) == 160, "EVX_DOORTEMPLATE deve essere 160 bytes");
+
+
+static const char *const EVX_DoorAnimNames[24] = {"PushOpen", "PullOpen", "Close", "KickOpen", "BargeOpen", "SwitchOn", "SwitchOff",
+	"Enter", "Take", "Search", "PlayPushOpen", "PlayPushClose", "PlayPullOpen", "PlayPullClose", "PlaySwitchOn", "PlaySwitchOff",
+	"PlayEnter", "PlayExit", "PlaySearch", "PlayKickOpen", "PlayBargeOpen", "PlayTry", "PlayUnlock", "PlayTake"};
 
 
 #define EVX_MSG_SELF	0x80000000		// [OK] Messaggio inviato al nodo a cui e' legato il gruppo (sempre con Target = 0)

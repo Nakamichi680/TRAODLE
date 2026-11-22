@@ -2,6 +2,7 @@
 #include "FBX/FBX_Classes.h"
 #include "MA/MA_Classes.h"
 #include "TRAOD/RMX/RMX_Struct.h"
+#include "TRAOD/RMX/RMX_Functions.h"
 
 
 void RMX_Audio_Locator (ifstream &rmxfile, string name, string room_name, string layer, ofstream &out, FBX_EXPORT &FBX, MA_EXPORT &MA)
@@ -55,6 +56,11 @@ void RMX_Audio_Locator (ifstream &rmxfile, string name, string room_name, string
 	//FBX_MA_Audio_Locator.sZ = rmx_audio_locator.Unknown3;
 	FBX_MA_Audio_Locator.int_attributes.push_back(make_pair(string("audioTrack"), (int)rmx_audio_locator.AudioTrack));
 	FBX_MA_Audio_Locator.int_attributes.push_back(make_pair(string("audioFlags"), (int)rmx_audio_locator.Unknown8));	// AudioFlags
+	FBX_MA_Audio_Locator.sX = rmx_audio_locator.Unknown1;										// Scala del nodo (sempre 64)
+	FBX_MA_Audio_Locator.sY = rmx_audio_locator.Unknown2;
+	FBX_MA_Audio_Locator.sZ = rmx_audio_locator.Unknown3;
+	RMX_NodeAttributes(FBX_MA_Audio_Locator, 11, rmx_audio_locator.Unknown4);
+	FBX_MA_Audio_Locator.int_attributes.push_back(make_pair(string("nodeFlags"), (int)rmx_audio_locator.Unknown6));
 	FBX.Locator.push_back(FBX_MA_Audio_Locator);			// Inserimento oggetto PS2 nel vettore dei locator del file FBX
 	MA.Locator.push_back(FBX_MA_Audio_Locator);				// Inserimento oggetto PS2 nel vettore dei locator del file MA
 }

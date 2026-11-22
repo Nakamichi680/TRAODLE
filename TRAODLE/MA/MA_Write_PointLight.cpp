@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "MA/MA_Classes.h"
+#include "MA/MA_Functions.h"
 
 
 void MA_Write_PointLight (unsigned int l, MA_EXPORT &MA)
@@ -11,11 +12,12 @@ void MA_Write_PointLight (unsigned int l, MA_EXPORT &MA)
 		out << " -p \"" << MA.Light[l].parent << "\"";
 	out << ";\n";
 	if (MA.Light[l].translate_flag)
-		out << "	setAttr \".t\" -type \"double3\" " << MA.Light[l].tX << " " << MA.Light[l].tY << " " << MA.Light[l].tZ << " ;\n";
+		out << "	setAttr \".t\" -type \"double3\" " << MA_Float(MA.Light[l].tX) << " " << MA_Float(MA.Light[l].tY) << " " << MA_Float(MA.Light[l].tZ) << " ;\n";
 	if (MA.Light[l].rotate_flag)
-		out << "	setAttr \".r\" -type \"double3\" " << MA.Light[l].rX << " " << MA.Light[l].rY << " " << MA.Light[l].rZ << " ;\n";
+		out << "	setAttr \".r\" -type \"double3\" " << MA_Float(MA.Light[l].rX) << " " << MA_Float(MA.Light[l].rY) << " " << MA_Float(MA.Light[l].rZ) << " ;\n";
 	if (MA.Light[l].scale_flag)
 		out << "	setAttr \".s\" -type \"double3\" " << MA.Light[l].sX << " " << MA.Light[l].sY << " " << MA.Light[l].sZ << " ;\n";
+	MA_Write_Attributes(out, MA.Light[l].int_attributes, MA.Light[l].float_attributes, MA.Light[l].string_attributes);	// Extra Attributes
 	out << "createNode pointLight -n \"" << MA.Light[l].name << "Shape\" -p \"" << MA.Light[l].name << "\";\n";
 	out << "	setAttr -k off \".v\";\n";
 	out << "	setAttr \".cl\" -type \"float3\"" << MA.Light[l].R << " " << MA.Light[l].G << " " << MA.Light[l].B << " ;\n";		// Colore

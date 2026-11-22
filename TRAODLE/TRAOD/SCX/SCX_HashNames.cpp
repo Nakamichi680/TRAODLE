@@ -21,6 +21,17 @@ waypoint e dei gruppi di eventi (mapFindHashedNodeTypedAMX, AddWaypoint, NM_DISP
 file del gioco ma nel dizionario ricavato dai log di WorldEdit (AOD_Names.cpp).
 ------------------------------------------------------------------------------------------------------------------*/
 map <uint32_t, string> AMX_HashNames;
+bool AMX_UseKnownHashes = true;								// Anche i nomi dell'elenco SCX_KnownHashes.inc (ricavato dai livelli originali)
+
+
+struct KNOWN_HASH
+{
+	uint32_t hash;
+	const char *name;
+};
+static const KNOWN_HASH KNOWN_HASHES[] = {
+#include "SCX_KnownHashes.inc"
+};
 
 
 static void AddName (const string &name, uint32_t hash)
@@ -106,6 +117,10 @@ void SCX_CollectHashNames ()
 		AddName(n.second, n.first);
 	for (const pair <const uint32_t, string> &e : AOD_EventNames())
 		AddName(e.second, e.first);
+	if (AMX_UseKnownHashes)													// Per ultimi: nomi trovati nei livelli originali, quando mancano i CAL / CHR / file del livello
+		for (const KNOWN_HASH &k : KNOWN_HASHES)
+			if (k.hash)
+				AddName(k.name, k.hash);
 	msg(msg::TGT::FILE, msg::TYP::LOG) << AMX_HashNames.size() << " hash names collected for scripts.";
 }
 

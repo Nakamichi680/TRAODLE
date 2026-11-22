@@ -52,6 +52,9 @@
     <Filter Include="File di origine\TRAOD\CAL">
       <UniqueIdentifier>{3f6d2a71-8c4e-4b1a-9e57-6a0c2d9b81f4}</UniqueIdentifier>
     </Filter>
+    <Filter Include="File di origine\TRAOD\PRJ">
+      <UniqueIdentifier>{146a8741-ae77-40d7-abce-280ba12e2032}</UniqueIdentifier>
+    </Filter>
     <Filter Include="File di origine\TRAOD\EVX">
       <UniqueIdentifier>{8c2e4f6a-1d3b-4e7a-b5c9-2f0e6d4a8b31}</UniqueIdentifier>
     </Filter>
@@ -177,6 +180,12 @@
     <ClInclude Include="TRAOD\EVX\EVX_Struct.h">
       <Filter>File di intestazione\Structs\TRAOD</Filter>
     </ClInclude>
+    <ClInclude Include="TRAOD\PRJ\PRJ_Project.h">
+      <Filter>File di intestazione\Structs\TRAOD</Filter>
+    </ClInclude>
+    <ClInclude Include="TRAOD\EVX\EVX_Messages.h">
+      <Filter>File di intestazione\Structs\TRAOD</Filter>
+    </ClInclude>
     <ClInclude Include="TRAOD\EVX\EVX_Functions.h">
       <Filter>File di origine\TRAOD\EVX</Filter>
     </ClInclude>
@@ -209,6 +218,9 @@
     </ClCompile>
     <ClCompile Include="TRAOD\EVX\Export_EVX.cpp">
       <Filter>File di origine\TRAOD\EVX</Filter>
+    </ClCompile>
+    <ClCompile Include="TRAOD\PRJ\PRJ_Project.cpp">
+      <Filter>File di origine\TRAOD\PRJ</Filter>
     </ClCompile>
     <ClCompile Include="TRAOD\CSS\Export_CSS.cpp">
       <Filter>File di origine\TRAOD\CSS</Filter>
@@ -374,6 +386,9 @@
     <ClCompile Include="MA\MA_Write_Mesh.cpp">
       <Filter>File di origine\MA Exporter</Filter>
     </ClCompile>
+    <ClCompile Include="MA\MA_Write_Project.cpp">
+      <Filter>File di origine\MA Exporter</Filter>
+    </ClCompile>
     <ClCompile Include="MA\MA_Write_NurbsSurface.cpp">
       <Filter>File di origine\MA Exporter</Filter>
     </ClCompile>
@@ -467,13 +482,13 @@
     <ClCompile Include="TRAOD\RMX\RMX_Light.cpp">
       <Filter>File di origine\TRAOD\RMX</Filter>
     </ClCompile>
+    <ClCompile Include="TRAOD\RMX\RMX_Object.cpp">
+      <Filter>File di origine\TRAOD\RMX</Filter>
+    </ClCompile>
     <ClCompile Include="TRAOD\RMX\RMX_Effects.cpp">
       <Filter>File di origine\TRAOD\RMX</Filter>
     </ClCompile>
     <ClCompile Include="TRAOD\RMX\RMX_Portal.cpp">
-      <Filter>File di origine\TRAOD\RMX</Filter>
-    </ClCompile>
-    <ClCompile Include="TRAOD\RMX\RMX_PS2_Room_Obj.cpp">
       <Filter>File di origine\TRAOD\RMX</Filter>
     </ClCompile>
     <ClCompile Include="TRAOD\RMX\RMX_Read.cpp">
@@ -740,6 +755,18 @@
     <ClCompile Include="TRAOD\CHR\Export_CHR.cpp">
       <Filter>File di origine\TRAOD\CHR</Filter>
     </ClCompile>
+    <ClCompile Include="TRAOD\CHR\CHR_Standalone.cpp">
+      <Filter>File di origine\TRAOD\CHR</Filter>
+    </ClCompile>
+    <ClCompile Include="TRAOD\SCX\SCX_Standalone.cpp">
+      <Filter>File di origine\TRAOD\SCX</Filter>
+    </ClCompile>
+    <ClCompile Include="TRAOD\ZONE\ZONE_Standalone.cpp">
+      <Filter>File di origine\TRAOD\ZONE</Filter>
+    </ClCompile>
+    <ClCompile Include="TRAOD\CLN\CLN_Standalone.cpp">
+      <Filter>File di origine\TRAOD\CLN</Filter>
+    </ClCompile>
     <ClCompile Include="TRAOD\CHR\CHR_Read_Skeleton.cpp">
       <Filter>File di origine\TRAOD\CHR</Filter>
     </ClCompile>
@@ -782,4 +809,4 @@
       <Filter>File di risorse</Filter>
     </ResourceCompile>
   </ItemGroup>
-</Project>
+</Project>

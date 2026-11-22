@@ -10,6 +10,7 @@
 #include "TRAOD/CHR/CHR_Functions.h"
 #include "AOD_Names.h"
 #include "TRAOD/CSS/CSS_Functions.h"
+#include "TRAOD/RMX/RMX_Functions.h"
 
 
 /*------------------------------------------------------------------------------------------------------------------
@@ -161,6 +162,7 @@ bool ZONE_ReadObjectData (ifstream &zonefile, string filename, ZONE_ObjectData &
 	data.mesh_flags.assign(data.mesh_offsets.size(), 0);
 	data.mesh_alias.assign(data.mesh_offsets.size(), 0);
 	data.mesh_broken.assign(data.mesh_offsets.size(), 0);
+	data.mesh_box.assign(data.mesh_offsets.size(), array <float, 6>{0, 0, 0, 0, 0, 0});
 	vector <uint32_t> collision_ptr(data.mesh_offsets.size(), 0);
 	for (uint32_t i = 0; i < objheader.nObjects && i < data.mesh_base.size(); i++)
 	{
@@ -172,6 +174,7 @@ bool ZONE_ReadObjectData (ifstream &zonefile, string filename, ZONE_ObjectData &
 		data.mesh_flags[i] = info.Flags;
 		data.mesh_alias[i] = info.ParentHash;
 		data.mesh_broken[i] = info.Unknown2;
+		data.mesh_box[i] = {info.Xmin, info.Ymin, info.Zmin, info.Xmax, info.Ymax, info.Zmax};
 		if (info.CollisionIndex < data.mesh_offsets.size())
 			data.mesh_link[i] = (int)info.CollisionIndex;
 		if ((info.Flags & 1) && info.nBatches == 0)			// Collisione: nodo ZONE_OBJECT_COLLISION valido
@@ -221,10 +224,56 @@ bool ZONE_ReadObjectData (ifstream &zonefile, string filename, ZONE_ObjectData &
 
 
 /*------------------------------------------------------------------------------------------------------------------
+Attributi di una mesh degli oggetti (ZONE_OBJECT_INFO), scritti su ogni elemento, sulla collisione e sul gruppo delle mesh
+senza geometria PC, per l'importazione (TRAODLI): meshIndex (indice della mesh nella zona: gli elementi con lo stesso
+indice formano una mesh), meshHash (nome noto e hash), slotMesh (posizione nella lista di comandi dello slot: il gioco
+accede alle mesh di uno slot per posizione, mapGetMeshLocalTrans), collisionMesh e collisionHash (meshIndex e hash della
+collisione legata, CollisionIndex), meshFlags (+ meshFlagsText), aliasHash (con ZONE_MESHFLAG_ALIAS), nBroken.
+------------------------------------------------------------------------------------------------------------------*/
+template <class T> static void ZONE_MeshAttributes (const ZONE_ObjectData &data, unsigned int mesh, int slot_mesh, T &node)
+{
+	if (mesh >= data.mesh_flags.size())
+		return;
+	node.int_attributes.push_back(make_pair(string("meshIndex"), (int)mesh));
+	char hash[32];
+	snprintf(hash, sizeof(hash), "0x%08X", data.mesh_hash[mesh]);
+	string name = AOD_MeshName(data.mesh_hash[mesh]);
+	node.string_attributes.push_back(make_pair(string("meshHash"), name.empty() ? string(hash) : name + " (" + hash + ")"));
+	if (slot_mesh >= 0)
+		node.int_attributes.push_back(make_pair(string("slotMesh"), slot_mesh));
+	if (data.mesh_link[mesh] >= 0 && (size_t)data.mesh_link[mesh] < data.mesh_hash.size())	// Collisione legata: indice e hash (puo' essere
+	{																// in uno slot esportato nella scena di un'altra zona)
+		node.int_attributes.push_back(make_pair(string("collisionMesh"), data.mesh_link[mesh]));
+		char link[32];
+		snprintf(link, sizeof(link), "0x%08X", data.mesh_hash[data.mesh_link[mesh]]);
+		string link_name = AOD_MeshName(data.mesh_hash[data.mesh_link[mesh]]);
+		node.string_attributes.push_back(make_pair(string("collisionHash"), link_name.empty() ? string(link) : link_name + " (" + link + ")"));
+	}
+	string flags;
+	const pair <uint32_t, const char*> known[] = {{ZONE_MESHFLAG_COLLISION, "COLLISION"}, {ZONE_MESHFLAG_ALIAS, "ALIAS"}, {ZONE_MESHFLAG_SOLID, "SOLID"}, {ZONE_MESHFLAG_CAPSULE, "CAPSULE"}, {ZONE_MESHFLAG_LIT, "LIT"}};
+	for (const pair <uint32_t, const char*> &k : known)
+		if (data.mesh_flags[mesh] & k.first)
+			flags += (flags.empty() ? "" : " ") + string(k.second);
+	node.int_attributes.push_back(make_pair(string("meshFlags"), (int)data.mesh_flags[mesh]));
+	if (!flags.empty())
+		node.string_attributes.push_back(make_pair(string("meshFlagsText"), flags));
+	if (data.mesh_flags[mesh] & ZONE_MESHFLAG_ALIAS)						// Nome alternativo (mapFindAliasMesh)
+	{
+		char alias_hash[16];
+		snprintf(alias_hash, sizeof(alias_hash), "%08X", data.mesh_alias[mesh]);
+		string alias = AOD_MeshName(data.mesh_alias[mesh]);
+		node.string_attributes.push_back(make_pair(string("aliasHash"), alias.empty() ? string(alias_hash) : alias));
+	}
+	if (data.mesh_broken[mesh])
+		node.int_attributes.push_back(make_pair(string("nBroken"), (int)data.mesh_broken[mesh]));
+}
+
+
+/*------------------------------------------------------------------------------------------------------------------
 Lettura degli elementi di una mesh degli oggetti (blocco ZONE_MESH_OBJECT): un Mesh per ogni elemento, figlio del gruppo
 parent. matrix e' la trasformazione dal gruppo parent al gruppo radice dell'oggetto, usata per la bounding box.
 ------------------------------------------------------------------------------------------------------------------*/
-bool ZONE_ExportMesh (ifstream &zonefile, const ZONE_ObjectData &data, unsigned int mesh, string name, string parent, string layer, const MATRIX &matrix, ZONE_ObjectExport &out)
+bool ZONE_ExportMesh (ifstream &zonefile, const ZONE_ObjectData &data, unsigned int mesh, string name, string parent, string layer, const MATRIX &matrix, ZONE_ObjectExport &out, int slot_mesh)
 {
 	ZONE_MESH_OBJECT_HEADER h;
 	unsigned int source = (mesh < data.mesh_base.size() && data.mesh_base[mesh] >= 0) ? data.mesh_base[mesh] : mesh;	// Copia: geometria della mesh base
@@ -253,26 +302,7 @@ bool ZONE_ExportMesh (ifstream &zonefile, const ZONE_ObjectData &data, unsigned 
 		element.parent = parent;
 		element.layer = layer;
 		element.FBX_parent = hashID(parent, "Group");
-		if (mesh < data.mesh_flags.size())						// Attributi della mesh (ZONE_OBJECT_INFO)
-		{
-			string flags;
-			const pair <uint32_t, const char*> known[] = {{ZONE_MESHFLAG_ALIAS, "ALIAS"}, {ZONE_MESHFLAG_SOLID, "SOLID"}, {ZONE_MESHFLAG_CAPSULE, "CAPSULE"}, {ZONE_MESHFLAG_LIT, "LIT"}};
-			for (const pair <uint32_t, const char*> &k : known)
-				if (data.mesh_flags[mesh] & k.first)
-					flags += (flags.empty() ? "" : " ") + string(k.second);
-			element.int_attributes.push_back(make_pair(string("meshFlags"), (int)data.mesh_flags[mesh]));
-			if (!flags.empty())
-				element.string_attributes.push_back(make_pair(string("meshFlagsText"), flags));
-			if (data.mesh_flags[mesh] & ZONE_MESHFLAG_ALIAS)		// Nome alternativo (mapFindAliasMesh)
-			{
-				char hash[16];
-				snprintf(hash, sizeof(hash), "%08X", data.mesh_alias[mesh]);
-				string alias = AOD_MeshName(data.mesh_alias[mesh]);
-				element.string_attributes.push_back(make_pair(string("aliasHash"), alias.empty() ? string(hash) : alias));
-			}
-			if (data.mesh_broken[mesh])
-				element.int_attributes.push_back(make_pair(string("nBroken"), (int)data.mesh_broken[mesh]));
-		}
+		ZONE_MeshAttributes(data, mesh, slot_mesh, element);	// Attributi della mesh (ZONE_OBJECT_INFO)
 		ssmaterial << AOD_IO.levelname << "_" << data.zonename << "_Material_" << element_header.Material_Ref;
 		element.material_name = ssmaterial.str();
 
@@ -353,7 +383,7 @@ Lettura della collisione di una mesh degli oggetti (ZONE_OBJECT_COLLISION, stess
 coordinate locali dell'oggetto): una mesh con un materiale per attributo di collisione (ColMat_<attributo>, vedi
 CLN_Read) e UV planari per triangolo. I materiali vengono creati da ZONE_ObjectExport::PushTo.
 ------------------------------------------------------------------------------------------------------------------*/
-bool ZONE_ExportCollision (ifstream &zonefile, const ZONE_ObjectData &data, unsigned int mesh, string name, string parent, string layer, const MATRIX &matrix, ZONE_ObjectExport &out)
+bool ZONE_ExportCollision (ifstream &zonefile, const ZONE_ObjectData &data, unsigned int mesh, string name, string parent, string layer, const MATRIX &matrix, ZONE_ObjectExport &out, int slot_mesh)
 {
 	ZONE_OBJECT_COLLISION node;
 	zonefile.seekg(data.mesh_collision[mesh]);
@@ -367,6 +397,7 @@ bool ZONE_ExportCollision (ifstream &zonefile, const ZONE_ObjectData &data, unsi
 	collision.nV = node.nTriangles * 3;
 	collision.uv_set2_flag = collision.normals_flag = collision.tangents_flag = collision.binormals_flag = collision.vcolors_flag = collision.doublesided = false;
 	collision.multimaterial = true;
+	ZONE_MeshAttributes(data, mesh, slot_mesh, collision);
 	zonefile.seekg(node.TRIANGLES_PTR);
 	for (unsigned int i = 0; i < node.nTriangles; i++)
 	{
@@ -424,11 +455,11 @@ un'altra mesh usano la geometria della mesh base, le collisioni non hanno vertic
 ------------------------------------------------------------------------------------------------------------------*/
 bool ZONE_ExportSlot (ifstream &zonefile, const ZONE_ObjectData &data, unsigned int slot, string root, string layer, ZONE_ObjectExport &out)
 {
-	struct Node { int parent; bool has_transform = false; float t[3] = {0, 0, 0}, r[3] = {0, 0, 0}; vector <int> meshes; bool used = false; };
+	struct Node { int parent; bool has_transform = false; float t[3] = {0, 0, 0}, r[3] = {0, 0, 0}; vector <pair <int, int>> meshes; bool used = false; };	// Mesh: indice, posizione nello slot
 	vector <Node> nodes(1);
 	nodes[0].parent = -1;
 	vector <int> stack;
-	int current = 0;
+	int current = 0, slot_mesh = 0;
 	for (const ZONE_SlotCommand &cmd : data.slots[slot])
 	{
 		if (cmd.type == -2)										// Nuovo nodo figlio
@@ -453,8 +484,12 @@ bool ZONE_ExportSlot (ifstream &zonefile, const ZONE_ObjectData &data, unsigned 
 			memcpy(nodes[current].t, cmd.value, sizeof(nodes[current].t));
 			memcpy(nodes[current].r, cmd.value + 3, sizeof(nodes[current].r));
 		}
-		else if (cmd.type >= 0 && (unsigned int)cmd.type < data.mesh_vertices.size() && (data.mesh_vertices[cmd.type] > 0 || data.mesh_base[cmd.type] >= 0 || data.mesh_collision[cmd.type]))
-			nodes[current].meshes.push_back(cmd.type);
+		else if (cmd.type >= 0)									// Tutte le mesh, anche senza geometria PC (contano nelle posizioni)
+		{
+			if ((unsigned int)cmd.type < data.mesh_vertices.size())
+				nodes[current].meshes.push_back(make_pair(cmd.type, slot_mesh));
+			slot_mesh++;
+		}
 	}
 	for (unsigned int n = 0; n < nodes.size(); n++)			// Nodi da esportare: con mesh o con discendenti con mesh
 		if (!nodes[n].meshes.empty())
@@ -478,7 +513,7 @@ bool ZONE_ExportSlot (ifstream &zonefile, const ZONE_ObjectData &data, unsigned 
 			group.name = names[n];
 			group.parent = names[nodes[n].parent];
 			group.FBX_parent = hashID(group.parent, "Group");
-			group.layer = layer;
+			group.layer.clear();									// I nodi della gerarchia non stanno in nessun layer: il layer nasconde un nodo e i suoi figli, cosi' la collisione (altro layer) si vede anche con il layer delle mesh spento
 			if (nodes[n].has_transform)
 			{
 				group.translate_flag = group.rotate_flag = true;
@@ -489,14 +524,27 @@ bool ZONE_ExportSlot (ifstream &zonefile, const ZONE_ObjectData &data, unsigned 
 			float one[3] = {1, 1, 1};
 			matrices[n] = mathMulMatrices(ZONE_Matrix(nodes[n].t, nodes[n].r, one), matrices[nodes[n].parent]);
 		}
-		for (int mesh : nodes[n].meshes)
+		for (const pair <int, int> &m : nodes[n].meshes)
 		{
+			int mesh = m.first;
 			stringstream name;
 			name << root << "_M" << mesh;
 			if (data.mesh_collision[mesh])						// Collisione dell'oggetto
-				ok &= ZONE_ExportCollision(zonefile, data, mesh, name.str() + "_COL", names[n], AOD_IO.levelname + "_" + data.zonename + "_Object_Collisions", matrices[n], out);
-			else
-				ok &= ZONE_ExportMesh(zonefile, data, mesh, name.str(), names[n], layer, matrices[n], out);
+				ok &= ZONE_ExportCollision(zonefile, data, mesh, name.str() + "_COL", names[n], AOD_IO.levelname + "_" + data.zonename + "_Objects_Collisions", matrices[n], out, m.second);
+			else if (data.mesh_vertices[mesh] > 0 || data.mesh_base[mesh] >= 0)
+				ok &= ZONE_ExportMesh(zonefile, data, mesh, name.str(), names[n], layer, matrices[n], out, m.second);
+			else												// Senza geometria PC (solo PS2, 23 mesh): gruppo con gli attributi e il box
+			{
+				string mesh_name = AOD_MeshName(data.mesh_hash[mesh]);
+				Transform empty;
+				empty.name = name.str() + (mesh_name.empty() ? "" : "_" + AOD_MayaName(mesh_name)) + "_EMPTY";
+				empty.parent = names[n];
+				empty.FBX_parent = hashID(empty.parent, "Group");
+				empty.layer.clear();
+				ZONE_MeshAttributes(data, mesh, m.second, empty);
+				empty.string_attributes.push_back(make_pair(string("meshBox"), RMX_Floats(data.mesh_box[mesh].data(), 6)));
+				out.groups.push_back(empty);
+			}
 		}
 	}
 	return ok;
@@ -666,7 +714,7 @@ const ZONE_LevelObjects &ZONE_GetLevelObjects ()
 	// Istanze del file RMX
 	ifstream rmxfile(AOD_IO.levelname + ".RMX", std::ios::binary);
 	RMX_HEADER rmx_header;
-	unsigned int skipped = 0;
+	unsigned int skipped = 0, statics = 0;
 	if (rmxfile.read(reinterpret_cast<char*>(&rmx_header), sizeof(rmx_header)))
 		for (uint32_t r = 0; r < rmx_header.nRooms; r++)
 		{
@@ -719,7 +767,10 @@ const ZONE_LevelObjects &ZONE_GetLevelObjects ()
 				instance.scl[0] = obj.Xscal;	instance.scl[1] = obj.Yscal;	instance.scl[2] = obj.Zscal;
 				instance.slot = obj.ZoneSlot;
 				instance.hash = obj.Unknown3;
-				AddInstance(instance);
+				// Gli oggetti statici (RMX_PS2_ROOM_OBJ) non si esportano: il gioco PC non li disegna, le loro mesh sono gia' nella geometria PC delle
+				// stanze (verificato su 6 livelli e in gioco). Lo slot resta 'usato' per non finire tra gli Items senza posizione.
+				level.used_slots.insert(instance.slot);
+				statics++;
 				if (obj.BegNext <= node)
 					break;
 				node = obj.BegNext;
@@ -749,6 +800,8 @@ const ZONE_LevelObjects &ZONE_GetLevelObjects ()
 				node = obj.Node.BegNext;
 			}
 		}
+	if (statics)
+		msg(msg::TGT::FILE_CONS, msg::TYP::LOG) << statics << " static object instances (RMX_PS2_ROOM_OBJ) of " << AOD_IO.levelname << ".RMX are not exported (the PC game does not draw them).";
 	if (skipped)
 		msg(msg::TGT::FILE_CONS, msg::TYP::WARN) << skipped << " object instances of " << AOD_IO.levelname << ".RMX use object slots that are empty in all the ZONE files of the level. Skipped.";
 
@@ -762,12 +815,13 @@ const ZONE_LevelObjects &ZONE_GetLevelObjects ()
 
 
 /*------------------------------------------------------------------------------------------------------------------
-Esporta le istanze assegnate a questa zona: un gruppo per istanza (posizione, rotazione e scala nel mondo) con la
-gerarchia dello slot. Layer: NOMELIVELLO_Z&&_Objects per gli oggetti statici (RMX_PS2_ROOM_OBJ, gruppi _OBJ_slot_n),
-NOMELIVELLO_Z&&_Interactive per gli oggetti interattivi (RMX_OBJECT, gruppi _IOBJ_slot_n, con gli attributi
-objectIndex e objectTemplate = Object Template dell'oggetto, se noto). Tutte le istanze hanno l'attributo rmxNode = nome
-originale del nodo RMX (o il suo hash se non e' noto), aggiunto anche al nome del gruppo. Se lo slot contiene le mesh di un oggetto animato (CHR "NODE"),
-l'attributo animatedObject ne indica il nome (modello in \Characters, animazioni in \Animations).
+Esporta la libreria degli oggetti interattivi di questa zona: UN gruppo per slot usato da almeno un RMX_OBJECT (anche se lo usano piu' nodi),
+senza posizione (all'origine), con la gerarchia dello slot, nome <LIVELLO>_Z&&_OBJECT_<slot>[_<nome del primo nodo RMX>] e gli attributi
+animatedObject (se lo slot contiene le mesh di un oggetto animato, CHR "NODE"); lo slot e' nel nome e nelle righe "slot" del progetto. Le istanze (posizione, rotazione, scala, template,
+flag, script, messaggi) sono i nodi RMX_OBJECT della scena Rooms, che puntano allo slot con objectSlot, attributo del nodo RMX (solo 2 casi nel gioco hanno due nodi
+con lo stesso slot: PARIS5_2 e PRAGUE5A). Gli oggetti statici PS2 non si esportano. Layer: NOMELIVELLO_Z&&_Objects per le mesh (solo le mesh:
+i gruppi della gerarchia non stanno in nessun layer, perche' un layer nasconde anche i figli e la collisione, in un altro layer, resterebbe
+nascosta) e NOMELIVELLO_Z&&_Objects_Collisions per le collisioni.
 ------------------------------------------------------------------------------------------------------------------*/
 bool ZONE_Read_Instances (string filename, FBX_EXPORT &FBX, MA_EXPORT &MA)
 {
@@ -783,70 +837,78 @@ bool ZONE_Read_Instances (string filename, FBX_EXPORT &FBX, MA_EXPORT &MA)
 	int zone_index = atoi(data.zonename.substr(1).c_str());
 	const ZONE_LevelObjects &level = ZONE_GetLevelObjects();
 
-	Layer layers[2];
-	layers[0].name = AOD_IO.levelname + "_" + data.zonename + "_Objects";
-	layers[0].Label_ARGB = 0xFF2E86C1;
-	layers[0].Visible = false;								// Oggetti statici: la versione PC li contiene gia' nelle mesh delle stanze
-	layers[1].name = AOD_IO.levelname + "_" + data.zonename + "_Interactive";
-	layers[1].Label_ARGB = 0xFFC0392B;
-	map <unsigned int, unsigned int> copies[2];				// Numero di istanze per slot (per i nomi)
-	unsigned int exported[2] = {0, 0};
+	Layer layer;
+	layer.name = AOD_IO.levelname + "_" + data.zonename + "_Objects";
+	layer.Label_ARGB = 0xFFC0392B;
+	set <unsigned int> done;								// Slot gia' esportati: una sola copia della geometria per slot (libreria della zona)
+	unsigned int exported = 0, instances = 0;
 	bool ok = true;
 	for (const ZONE_Instance &instance : level.instances)
 	{
-		if (instance.zone != zone_index || instance.slot >= data.slots.size() || data.slots[instance.slot].empty())
+		if (instance.zone != zone_index || !instance.interactive || instance.slot >= data.slots.size() || data.slots[instance.slot].empty())
 			continue;
-		int type = instance.interactive ? 1 : 0;
+		instances++;
+		if (!done.insert(instance.slot).second)				// Altra istanza dello stesso slot (RMX_OBJECT diversi): la posizione sta nell'RMX
+			continue;
 		stringstream name;
-		name << AOD_IO.levelname << "_" << data.zonename << (type ? "_IOBJ_" : "_OBJ_") << instance.slot << "_" << copies[type][instance.slot]++;
-		string node_name = AOD_NodeName(instance.hash);			// Nome originale del nodo RMX
+		name << AOD_IO.levelname << "_" << data.zonename << "_OBJECT_" << instance.slot;
+		string node_name = AOD_NodeName(instance.hash);			// Nome originale del primo nodo RMX che usa lo slot
 		if (!node_name.empty())
 			name << "_" << AOD_MayaName(node_name);
 		ZONE_ObjectExport object;
 		Transform root;
 		root.name = name.str();
-		root.layer = layers[type].name;
-		root.translate_flag = root.rotate_flag = root.scale_flag = true;
-		root.tX = instance.pos[0];	root.tY = instance.pos[1];	root.tZ = instance.pos[2];
-		root.rX = instance.rot[0];	root.rY = instance.rot[1];	root.rZ = instance.rot[2];
-		root.sX = instance.scl[0];	root.sY = instance.scl[1];	root.sZ = instance.scl[2];
-		root.int_attributes.push_back(make_pair(string("objectSlot"), (int)instance.slot));		// Slot dell'oggetto e stanza RMX
-		root.int_attributes.push_back(make_pair(string("rmxRoom"), (int)instance.room));
-		char hash[16];
-		snprintf(hash, sizeof(hash), "%08X", instance.hash);
-		root.string_attributes.push_back(make_pair(string("rmxNode"), node_name.empty() ? string(hash) : node_name));	// Nome del nodo RMX, altrimenti hash
-		string cutscenes = CS_CutscenesHidingNode(instance.hash);	// Filmati che nascondono l'oggetto (#MAP WORLD OFF)
-		if (!cutscenes.empty())
-			root.string_attributes.push_back(make_pair(string("cutsceneOff"), cutscenes));
-		if (instance.interactive)
-		{
-			root.int_attributes.push_back(make_pair(string("objectIndex"), (int)instance.object_index));
-			root.int_attributes.push_back(make_pair(string("objFlags"), (int)instance.obj_flags));	// RMX_OBJECT.ObjFlags
-			string flags_text;													// Bit noti (dal codice del gioco)
-			const pair <uint32_t, const char*> known[] = {{0x10, "ROCKING"}, {0x10000, "NOPHYSICS"}, {0x20000, "OPENABLE"}, {0x40000, "OPEN"}, {0x1000000, "SWITCHON"}};
-			for (const pair <uint32_t, const char*> &k : known)
-				if (instance.obj_flags & k.first)
-					flags_text += (flags_text.empty() ? "" : " ") + string(k.second);
-			if (!flags_text.empty())
-				root.string_attributes.push_back(make_pair(string("objFlagsText"), flags_text));
-			root.int_attributes.push_back(make_pair(string("dbKey"), (int)instance.db_key));		// Chiave nel database degli oggetti
-			root.int_attributes.push_back(make_pair(string("nElements"), (int)instance.n_elements));
-			string template_name = AOD_TemplateName(instance.object_index, level.nTemplates);
-			if (!template_name.empty())
-				root.string_attributes.push_back(make_pair(string("objectTemplate"), template_name));	// Object Template (log di WorldEdit)
-		}
+		root.layer.clear();										// Radice: nessun layer (vedi ZONE_ExportSlot)
 		map <pair <int, unsigned int>, string>::const_iterator animated = CHR_GetNodeObjectSlots().find(make_pair(zone_index, instance.slot));
 		if (animated != CHR_GetNodeObjectSlots().end())			// Oggetto animato (CHR "NODE") con le mesh di questo slot
 			root.string_attributes.push_back(make_pair(string("animatedObject"), animated->second));
 		object.groups.push_back(root);
-		ok &= ZONE_ExportSlot(zonefile, data, instance.slot, root.name, layers[type].name, object);
+		ok &= ZONE_ExportSlot(zonefile, data, instance.slot, root.name, layer.name, object);
+		ZONE_NoteSlotGroup(instance.slot, root.name);
 		object.PushTo(FBX, MA);
-		exported[type]++;
+		exported++;
 	}
-	for (int type = 0; type < 2; type++)
-		if (exported[type])
-			MA.Layer.push_back(layers[type]);
-	if (exported[0] || exported[1])
-		msg(msg::TGT::FILE_CONS, msg::TYP::LOG) << "Object instances: " << exported[0] << " static, " << exported[1] << " interactive";
+	if (exported)
+	{
+		MA.Layer.push_back(layer);
+		msg(msg::TGT::FILE_CONS, msg::TYP::LOG) << "Object slots: " << exported << " (" << instances << " instances)";
+	}
 	return ok;
+}
+
+
+/*------------------------------------------------------------------------------------------------------------------
+Gruppo con la geometria di ogni slot di oggetto, per l'elenco "slot" del progetto (libreria degli oggetti del level editor). Lo stesso
+slot presente in piu' zone ha la stessa geometria (verificato nei livelli originali con piu' zone), quindi se ne tiene uno solo: il primo.
+------------------------------------------------------------------------------------------------------------------*/
+static map <unsigned int, string> slot_groups;
+
+void ZONE_NoteSlotGroup (unsigned int slot, const string &group)
+{
+	if (!slot_groups.count(slot))
+		slot_groups[slot] = group;
+}
+
+
+const map <unsigned int, string> &ZONE_SlotGroups ()
+{
+	return slot_groups;
+}
+
+
+/*------------------------------------------------------------------------------------------------------------------
+Fakes dei file zona, per le righe "fake" del progetto (Export_LevelProject): posizione, scala, indice e slot di ognuno. Nelle scene delle zone
+resta solo la geometria dello slot (libreria).
+------------------------------------------------------------------------------------------------------------------*/
+static vector <PRJ_FAKE> exported_fakes;
+
+void ZONE_NoteFake (const PRJ_FAKE &fake)
+{
+	exported_fakes.push_back(fake);
+}
+
+
+const vector <PRJ_FAKE> &ZONE_Fakes ()
+{
+	return exported_fakes;
 }

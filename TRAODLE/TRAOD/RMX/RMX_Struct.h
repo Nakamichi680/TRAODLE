@@ -45,7 +45,7 @@
 	COORDINATE E UNITA'
 		Le rotazioni sono in gradi. L'asse verticale e' Z (la rotazione usata di gran lunga piu' spesso e' Zrot e
 		i portali orizzontali, normale +-Z, sono i meno numerosi).
-		I colori delle luci sono float nella scala PS2 0-128 (128 = intensita' piena): valore = 128 * byte / 255.
+		I colori delle luci RMX_LIGHT sono float 0-255 (255 = intensita' piena); quelli degli oggetti (RMX_OBJECT) restano nella scala PS2 0-128 (128 = intensita' piena): valore = 128 * byte / 255.
 		Alcuni colori sono memorizzati come float "biased" 2^23 + n (0x4B0000nn), il trucco usato dalla VU della PS2
 		per tenere interi in registri float: il valore intero e' (bits & 0xFF).
 ==================================================================================================================*/
@@ -296,9 +296,9 @@ struct RMX_LIGHT		// SIZE: 144 bytes. 14277 nodi
 	uint32_t Light_ID;					// [OK] Hashed name of the light (RMX_NODE_HEADER.Hash)
 	uint32_t null5;						// [OK] Tipo di nodo: always 1 (RMX_NODE_LIGHT)
 	uint32_t Static_flag;				// [OK] Flags: always 4 (4 means it is a static node and it's not linked to any script)
-	float R;							// [OK] Red light intensity, scala PS2 0-128 (valore = 128 * byte / 255)
-	float G;							// [OK] Green light intensity (0-128)
-	float B;							// [OK] Blue light intensity (0-128)
+	float R;							// [OK] Red light intensity, 0-255
+	float G;							// [OK] Green light intensity (0-255)
+	float B;							// [OK] Blue light intensity (0-255)
 	uint32_t null6;						// [OK] Always 0
 	float intRadius;					// [OK] Internal sphere radius
 	float extRadius;					// [OK] External sphere radius
@@ -439,7 +439,9 @@ struct RMX_PS2_ROOM_OBJ		// SIZE: 144 bytes. Istanza di un oggetto statico della
 	float BB_Xmax;						// [OK] Bounding box X max
 	float BB_Ymax;						// [OK] Bounding box Y max
 	float BB_Zmax;						// [OK] Bounding box Z max
-	uint32_t Unknown7;					// [GARBAGE] Contiene spesso offset di altri nodi (residui) [SRC: pRef, puntatore runtime]
+	uint32_t Unknown7;					// [OK] [SRC: pRef] Offset (dall'inizio della PRIMA stanza) del nodo principale: il nodo stesso, oppure la sua prima copia
+										//		in una stanza precedente se lo stesso nodo (tipo, hash, posizione) e' in piu' stanze. TRAOD_P4.exe (mapBindMapNode)
+										//		gli somma l'indirizzo della prima stanza e lo usa come puntatore: 0 = crash
 };
 
 
@@ -451,14 +453,14 @@ struct RMX_WATER			// SIZE: 432 bytes + coda [SRC: tagMAP_WATERNODE]
 	uint32_t BegPrev;					// [OK] RMX_NODE_HEADER.BegPrev
 	uint32_t BegNext;					// [OK] RMX_NODE_HEADER.BegNext
 	char null1[24];						// [OK] Always 0
-	float X1;							// [OK] Posizione del centro del volume
-	float Y1;
-	float Z1;
-	float W1;							// [OK] Always 1.0
+	float Xpos;							// [OK] Posizione del centro del volume
+	float Ypos;
+	float Zpos;
+	float Wpos;							// [OK] Always 1.0
 	char null2[32];						// [OK] Rotazione (0 tranne 2 casi con Zrot = 360.5) + 16 bytes a 0
-	float X2;							// [OK] Semi-dimensioni del volume (scala del nodo)
-	float Y2;
-	float Z2;
+	float Xscal;							// [OK] Semi-dimensioni del volume (scala del nodo)
+	float Yscal;
+	float Zscal;
 	char null3[8];						// [OK] Always 0
 	uint32_t Unknown1;					// [OK] Hash del nome del nodo (RMX_NODE_HEADER.Hash)
 	uint32_t Unknown2;					// [OK] Tipo di nodo: sempre 7 (RMX_NODE_WATER)
@@ -477,7 +479,9 @@ struct RMX_WATER			// SIZE: 432 bytes + coda [SRC: tagMAP_WATERNODE]
 										//		[SRC: BlockSize]
 	char null5[4];						// [OK] Always 0 [SRC: pMem]
 	uint32_t Unknown7;					// [SRC: uint16 WaterFlags + uint16 Validate] Flag dell'acqua 0-11 (piu' frequenti 7, 5, 3, 4)
-	uint32_t Unknown8;					// [GARBAGE] Valore variabile (es. 36256, 0x00038740) [SRC: pRef, puntatore runtime]
+	uint32_t Unknown8;					// [OK] [SRC: pRef] Offset (dall'inizio della PRIMA stanza) del nodo principale: il nodo stesso, oppure la sua prima copia
+										//		in una stanza precedente se lo stesso nodo (tipo, hash, posizione) e' in piu' stanze. TRAOD_P4.exe (mapBindMapNode)
+										//		gli somma l'indirizzo della prima stanza e lo usa come puntatore: 0 = crash
 	uint32_t Unknown9;					// [SRC: uint8 Shade, Highlight, Envlight, PerturbType] (es. 0x00010101, 0x0210FF01, 0x02010101)
 	uint32_t null7;						// [OK] Sempre 0 [SRC: pPCData]
 	uint32_t nMessages;					// [OK] Numero di messaggi in coda (0 o 1) [SRC: nEventBindings]. Ogni messaggio occupa 16 bytes:
@@ -539,8 +543,10 @@ struct RMX_EMITTER		// SIZE: 416 bytes + coda
 	float Rate;							// [SRC: Rate] Frequenza di emissione: 1.0, 0.1, 0.005, 0.2, ...
 	uint16_t FxNo;						// [OK] Sempre 0 [SRC: FxNo] Indice dell'effetto, calcolato al caricamento dal template
 	uint16_t Validate;					// [OK] Sempre 0 [SRC: Validate]
-	uint32_t Unknown3;					// [GARBAGE] Offset del nodo stesso dall'inizio della prima stanza (2380/3070) [SRC: pRef,
-										//		puntatore del runtime], non e' un parametro dell'effetto
+	uint32_t Unknown3;					// [OK] [SRC: pRef] Offset (dall'inizio della PRIMA stanza) del nodo principale: il nodo stesso, oppure la sua prima copia
+										//		in una stanza precedente se lo stesso nodo (tipo, hash, posizione) e' in piu' stanze. TRAOD_P4.exe (mapBindMapNode)
+										//		gli somma l'indirizzo della prima stanza e lo usa come puntatore: 0 = crash
+										//		(2380 emitter su se stessi, 690 copie), non e' un parametro dell'effetto
 	uint32_t CameraFlags;				// [OK] Sempre 0 [SRC: CameraFlags]
 	uint32_t nMessages;					// [OK] Numero di RMX_MSG in coda (0-3) [SRC: nEventBindings]
 	uint32_t LinkedObject;				// [SRC: BindNodeHash] Nodo seguito dall'effetto (RMX_OBJECT, 9 casi: l'emitter si muove con
@@ -555,12 +561,14 @@ collega, con la normale in verso opposto.
 ------------------------------------------------------------------------------------------------------------------*/
 struct RMX_PORTAL			// SIZE: 112 bytes
 {
-	uint32_t Unknown1;					// [OK] Sempre 3
-	uint32_t Unknown2;					// [OK] Sempre 1
-	uint32_t DestRoom;					// [OK] Indice della stanza di destinazione
+	uint32_t Unknown1;					// [OK] Sempre 3. Il gioco salta il portale se (Unknown1 & 3) == 0 (SYS_DRAW_CRP::Calculate)
+	uint32_t Unknown2;					// [OK] Sempre 1: numero di stanze di destinazione (DestRoom e le parole seguenti, SYS_DRAW_CRP::Calculate)
+	uint32_t DestRoom;					// [OK] Indice della stanza di destinazione (aggiunta se visibile dalla stanza della telecamera);
+										//		0xFFFFFFFF = specchio (SYS_DRAW_CRP::AddMirror, solo nel livello di test A_TEST)
 	float null1;						// [GARBAGE] Spesso 1.0 ma anche puntatori di stack (0x0012F470) e 0xFFFFFFFF
 	char null2[28];						// [GARBAGE] Puntatori di stack/eseguibile e float residui di calcoli
-	uint32_t Unknown4;					// [OK] Direzione della normale del portale: 0/1 = +-X, 2/3 = +-Y, 4/5 = +-Z (orizzontale).
+	uint32_t Unknown4;					// [OK] Direzione della normale del portale: 0/1 = +-X, 2/3 = +-Y, 4/5 = +-Z (orizzontale), = faccia del box
+										//		della stanza su cui giace (TRAODLI: RMX_AutoPortal). Non letto dal disegno del PC (SYS_DRAW_CRP::Calculate).
 										//		I valori compaiono sempre in coppie di pari frequenza (le due facce dello stesso portale)
 	float v0_X;							// [OK] Coordinata X del vertice 0 del rettangolo del portale
 	float v0_Y;							// [OK] Coordinata Y del vertice 0 del rettangolo del portale
