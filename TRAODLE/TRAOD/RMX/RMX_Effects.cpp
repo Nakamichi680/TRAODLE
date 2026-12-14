@@ -33,8 +33,8 @@ string RMX_NodeLabel (uint32_t hash)						// Nome originale del nodo, altrimenti
 
 
 /*------------------------------------------------------------------------------------------------------------------
-Etichetta esatta di un hash per gli attributi letti da TRAODLI: "nome (0x<hash>)" con il nome originale o noto agli
-script, altrimenti "0x<hash>". TRAODLI usa l'esadecimale; il nome e' informativo (e viene salvato nel reGMX_filelist).
+Etichetta esatta di un hash per gli attributi letti da LEVELBUILD: "nome (0x<hash>)" con il nome originale o noto agli
+script, altrimenti "0x<hash>". LEVELBUILD usa l'esadecimale; il nome e' informativo (e viene salvato nel reGMX_filelist).
 ------------------------------------------------------------------------------------------------------------------*/
 string RMX_HashLabel (uint32_t hash)
 {
@@ -148,7 +148,7 @@ uint32_t RMX_Emitter (ifstream &rmxfile, string name, string room_name, string l
 		group.int_attributes.push_back(make_pair(string("inactive"), 1));		// Attivato da un messaggio
 	if (!messages.empty())
 		group.string_attributes.push_back(make_pair(string("messages"), RMX_MessagesText(messages, "; ")));
-	RMX_NodeAttributes(group, 8, e.Node.Hash);									// Valori esatti per TRAODLI
+	RMX_NodeAttributes(group, 8, e.Node.Hash);									// Valori esatti per LEVELBUILD
 	group.string_attributes.push_back(make_pair(string("nodeScale"), RMX_Floats(&e.Node.Xscal, 3)));	// Semi-dimensioni del volume
 	if (line)
 	{
@@ -278,7 +278,7 @@ uint32_t RMX_Trigger (ifstream &rmxfile, string name, string room_name, unsigned
 		group.float_attributes.push_back(make_pair(string("minorAxis"), minor_axis));
 	}
 	if (t.SecondaryID != 0)
-		group.int_attributes.push_back(make_pair(string("secondaryID"), (int)t.SecondaryID));
+		group.int_attributes.push_back(make_pair(string("entryPoint"), (int)t.SecondaryID));
 	if (!(t.Node.Flags & 1))
 		group.int_attributes.push_back(make_pair(string("inactive"), 1));		// Attivato da un messaggio
 	string all_actions;
@@ -289,7 +289,7 @@ uint32_t RMX_Trigger (ifstream &rmxfile, string name, string room_name, unsigned
 		group.string_attributes.push_back(make_pair(string("messages"), RMX_MessagesText(messages, "; ")));
 	for (const pair <string, string> &l : linked)
 		group.string_attributes.push_back(l);
-	RMX_NodeAttributes(group, 3, t.Node.Hash);									// Valori esatti per TRAODLI
+	RMX_NodeAttributes(group, 3, t.Node.Hash);									// Valori esatti per LEVELBUILD
 	group.string_attributes.push_back(make_pair(string("nodeScale"), RMX_Floats(&t.Node.Xscal, 3)));	// Semi-dimensioni del volume
 	const float *half = &t.Node.Xscal;
 	if (t.BoxMin[0] != -half[0] || t.BoxMin[1] != -half[1] || t.BoxMin[2] != -half[2] || t.BoxMax[0] != half[0] || t.BoxMax[1] != half[1] || t.BoxMax[2] != half[2])

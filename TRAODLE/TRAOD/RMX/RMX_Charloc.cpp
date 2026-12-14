@@ -80,7 +80,7 @@ void RMX_Charloc (ifstream &rmxfile, string room_name, string layer, string pawn
 	FBX_MA_Charloc.float_attributes.push_back(make_pair(string("weight"), rmx_charloc.Weight));
 	if (rmx_charloc.LinkedObject != 0)											// Oggetto lasciato/raccolto (dropTarget)
 		FBX_MA_Charloc.string_attributes.push_back(make_pair(string("dropTarget"), RMX_HashLabel(rmx_charloc.LinkedObject)));
-	RMX_NodeAttributes(FBX_MA_Charloc, 2, rmx_charloc.Node.Hash);							// Valori esatti per TRAODLI
+	RMX_NodeAttributes(FBX_MA_Charloc, 2, rmx_charloc.Node.Hash);							// Valori esatti per LEVELBUILD
 	FBX_MA_Charloc.int_attributes.push_back(make_pair(string("actorID"), (int)rmx_charloc.ActorID));	// ACTOR.DB
 	if (rmx_charloc.CharHash != 0)															// Script del personaggio (hScript)
 		FBX_MA_Charloc.string_attributes.push_back(make_pair(string("script"), RMX_HashLabel(rmx_charloc.CharHash)));

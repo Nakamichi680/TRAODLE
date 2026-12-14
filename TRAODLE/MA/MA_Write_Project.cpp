@@ -13,8 +13,8 @@ Rooms, Zones, Collisions, Cameras, Characters e le scene uniche dei filmati in A
 sottocartelle; percorsi relativi al progetto, namespace <cartella>_<nome>) con lo stato di caricamento (personaggi e filmati
 non caricati) e i testi che non stanno nelle scene: gruppi di eventi (Scripts\<LIVELLO>_EVENTS.txt), template
 (_TEMPLATES.txt) e sorgenti decompilati degli script (Scripts\*.p). Mesh e texture restano nelle scene e nei file
-esportati. Il level editor apre e salva il progetto, TRAODLI legge da qui eventi, template e script (se il file manca usa i
-file di Scripts). TRAODLI ignora il .PRJ nella copia dei file del livello (non e' un file del gioco).
+esportati. Il level editor apre e salva il progetto, LEVELBUILD legge da qui eventi, template e script (se il file manca usa i
+file di Scripts). LEVELBUILD ignora il .PRJ nella copia dei file del livello (non e' un file del gioco).
 ------------------------------------------------------------------------------------------------------------------*/
 bool Export_LevelProject ()
 {
@@ -70,7 +70,7 @@ bool Export_LevelProject ()
 		project.scenes.push_back(s);
 	}
 	// Associazioni ID -> gruppo (zone e set di collisioni): le zone sono i file Zones\<LIVELLO>_Z<nn>.MA con il gruppo <LIVELLO>_Z<nn>, i set
-	// i gruppi di primo livello <LIVELLO>_CollisionMap_Set<N> delle scene in Collisions (mesh figlie). TRAODLI e il level editor leggono
+	// (righe colmesh) i gruppi di primo livello <LIVELLO>_CollisionMap_Set<N> delle scene in Collisions (mesh figlie). LEVELBUILD e il level editor leggono
 	// da qui quali mesh formano ogni zona e ogni set: il nome del gruppo potra' poi cambiare liberamente
 	for (const Ref &r : refs)
 	{
@@ -86,9 +86,39 @@ bool Export_LevelProject ()
 				continue;
 			PRJ_LINK l;
 			l.id = atoi(stem.c_str() + z + 2);
-			l.path = r.path;
-			l.group = stem;
 			project.zones.push_back(l);
+			// Geometria statica: le mesh enormi (cielo, "Don't clip") per prime, poi i gruppi delle stanze della scena (figli del gruppo della zona con _ROOM_ nel nome).
+			// Le zone sono solo numeri: la geometria non e' legata alle stanze dell'RMX, il build la assegna con i box
+			for (const string &bg : ZONE_BackgroundMeshes())
+				if (bg.compare(0, stem.size() + 6, stem + "_ROOM_") == 0)
+				{
+					PRJ_STATIC st;
+					st.path = r.path;
+					st.node = bg;
+					st.noclip = true;
+					project.statics.push_back(st);
+				}
+			{
+				ifstream zin(AOD_IO.folder_level + r.path, ios::binary);
+				string zline;
+				while (getline(zin, zline))
+				{
+					if (zline.compare(0, 24, "createNode transform -n ") != 0)
+						continue;
+					size_t a = zline.find('"'), b = a == string::npos ? a : zline.find('"', a + 1);
+					size_t p = b == string::npos ? b : zline.find(" -p \"", b);
+					size_t pe = p == string::npos ? p : zline.find('"', p + 5);
+					if (pe == string::npos || zline.substr(p + 5, pe - p - 5) != stem)
+						continue;												// Solo i figli diretti del gruppo della zona
+					string name = zline.substr(a + 1, b - a - 1);
+					if (name.compare(0, stem.size() + 6, stem + "_ROOM_") != 0)
+						continue;
+					PRJ_STATIC st;
+					st.path = r.path;
+					st.node = name;
+					project.statics.push_back(st);
+				}
+			}
 		}
 		else if (lower == "collisions")
 		{
@@ -104,11 +134,11 @@ bool Export_LevelProject ()
 				string name = line.substr(a + 1, b - a - 1);
 				if (name.size() <= base.size() || _strnicmp(name.c_str(), base.c_str(), base.size()) != 0 || name.find_first_not_of("0123456789", base.size()) != string::npos)
 					continue;
-				PRJ_LINK l;
-				l.id = atoi(name.c_str() + base.size());
-				l.path = r.path;
-				l.group = name;
-				project.col_sets.push_back(l);
+				PRJ_COLMESH c;											// Il gruppo del set e' il nodo (le sue mesh figlie): riga colmesh
+				c.id = atoi(name.c_str() + base.size());
+				c.path = r.path;
+				c.node = name;
+				project.col_meshes.push_back(c);
 			}
 		}
 	}
@@ -159,7 +189,7 @@ bool Export_LevelProject ()
 		project.SetSection("events", text);
 	if (ReadText(scripts + AOD_IO.levelname + "_TEMPLATES.txt", text))
 		project.SetSection("templates", text);
-	if (!SCX_IndexText.empty())												// Script e oggetti che li eseguono (TRAODLI ne ricava la tabella dei simboli dell'SCX)
+	if (!SCX_IndexText.empty())												// Script e oggetti che li eseguono (LEVELBUILD ne ricava la tabella dei simboli dell'SCX)
 		project.SetSection("script_owners", SCX_IndexText);
 	vector <string> sources;
 	h = FindFirstFileA((scripts + "*.p").c_str(), &fd);

@@ -152,7 +152,7 @@ bool RMX_Read (string filename, FBX_EXPORT &FBX, MA_EXPORT &MA)
 	out << "\nNumber of rooms: " << rmx_header.nRooms;
 	out << "\n------------\n\n";
 
-	Transform header_group;									// Intestazione del file per TRAODLI
+	Transform header_group;									// Intestazione del file per LEVELBUILD
 	header_group.name = AOD_IO.levelname + "_RMX";
 	header_group.int_attributes.push_back(make_pair(string("defaultZone"), (int)rmx_header.DefaultZone));
 	header_group.int_attributes.push_back(make_pair(string("defaultReverb"), (int)rmx_header.DefaultReverb));
@@ -264,7 +264,7 @@ bool RMX_Read (string filename, FBX_EXPORT &FBX, MA_EXPORT &MA)
 
 		FBX_MA_room_group.name = room_name.str();
 		FBX_MA_room_group.int_attributes.push_back(make_pair(string("roomIndex"), (int)r));		// Attributi: indice della stanza e stanze visibili
-		FBX_MA_room_group.int_attributes.push_back(make_pair(string("rmxType"), 12));				// Valori esatti per TRAODLI
+		FBX_MA_room_group.int_attributes.push_back(make_pair(string("rmxType"), 12));				// Valori esatti per LEVELBUILD
 		FBX_MA_room_group.string_attributes.push_back(make_pair(string("roomHash"), RMX_HashLabel(rmx_room.Room_ID)));
 		// Box = mesh _Bounding_Box (vertici esatti). Posizione = centro del box (la posizione dell'originale ne differisce al piu' di 0.005,
 		// arrotondamenti del tool originale: nessun attributo roomPosition)
@@ -450,7 +450,7 @@ bool RMX_Read (string filename, FBX_EXPORT &FBX, MA_EXPORT &MA)
 		}
 
 		// I nodi RMX_PS2_ROOM_OBJ (oggetti statici della ZONE, lista 10) non si esportano: il gioco PC non li disegna (le stesse mesh sono gia' nella
-		// geometria PC delle stanze, verificato in gioco su PARIS1B) e TRAODLI non li scrive piu'
+		// geometria PC delle stanze, verificato in gioco su PARIS1B) e LEVELBUILD non li scrive piu'
 
 		if (rmx_room.P12_Audio_Locator_First != 0 && Export_Audio_Locator)		// Lettura ed esportazione audio locators
 		{
@@ -466,15 +466,16 @@ bool RMX_Read (string filename, FBX_EXPORT &FBX, MA_EXPORT &MA)
 
 		if (rmx_room.P15_Portal_First != 0 && Export_Portals)					// Lettura ed esportazione portali
 		{
-			// Tutti i portali come sono nell'RMX (TRAODLI non ne crea: i nuovi li crea il Level Editor)
+			// Tutti i portali come sono nell'RMX (LEVELBUILD non ne crea: i nuovi li crea il Level Editor)
 			rmxfile.seekg(rmx_offsets.Offset + rmx_room.P15_Portal_First, ios_base::beg);
+			set <string> portal_names;												// Nomi dei portali di questa stanza (unici)
 			for (unsigned int p = 0; p < rmx_room.nPortals; p++)
 			{
 				stringstream temp;
-				temp << AOD_IO.levelname << "_ROOM_" << r << "_PORTAL_" << p;
+				temp << AOD_IO.levelname << "_ROOM_" << r << "_PORTAL_ROOM_" << r;
 				out << "#PORTAL " << p << endl;
 				rmxfile.clear();
-				RMX_Portal(rmxfile, temp.str(), room_name.str(), Portals_layer_name.str(), out, FBX, MA);
+				RMX_Portal(rmxfile, temp.str(), room_name.str(), Portals_layer_name.str(), out, FBX, MA, portal_names);
 			}
 		}
 

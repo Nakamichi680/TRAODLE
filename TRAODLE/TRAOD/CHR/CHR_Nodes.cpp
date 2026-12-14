@@ -420,7 +420,7 @@ bool CHR_Build_NodeObject (const CHR_NodeObject &object, FBX_EXPORT &FBX, MA_EXP
 		Vec3 t, r, s;
 		mathMatrixDecompose(RA, &t, &r, &s);
 		group.rotate_axis = r;
-		group.int_attributes.push_back(make_pair(string("chrNode"), (int)n));			// Dati esatti del nodo per TRAODLI
+		group.int_attributes.push_back(make_pair(string("chrNode"), (int)n));			// Dati esatti del nodo per LEVELBUILD
 		group.int_attributes.push_back(make_pair(string("chrNodeFlags"), (int)node.flags));
 		group.string_attributes.push_back(make_pair(string("chrNodeName"), node.name));
 		char hash[16];

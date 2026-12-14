@@ -49,7 +49,7 @@ bool Export_CHR (string filename)
 	map <uint32_t, CHR_Morph> morphs = CHR_Read_Morphs(chrname);		// Blend shapes del volto (file TMT del livello)
 	Transform group;
 	group.name = chrname;
-	group.int_attributes.push_back(make_pair(string("chrSlots"), (int)chr_header.Unknown1));	// Per TRAODLI (CHR_HEADER.Unknown1)
+	group.int_attributes.push_back(make_pair(string("chrSlots"), (int)chr_header.Unknown1));	// Per LEVELBUILD (CHR_HEADER.Unknown1)
 	FBX.Group.push_back(group);
 	MA.Transform.push_back(group);
 
@@ -64,7 +64,7 @@ bool Export_CHR (string filename)
 		return false;
 	if (!CHR_Read_Meshes(chrfile, chr_header, chrname, skeleton, morphs, FBX, MA))	// Lettura mesh (con i blend shapes del volto)
 		return false;
-	for (const pair <const uint32_t, CHR_Morph> &m : morphs)		// Dati dei TMT applicati per TRAODLI (solo MA)
+	for (const pair <const uint32_t, CHR_Morph> &m : morphs)		// Dati dei TMT applicati per LEVELBUILD (solo MA)
 		if (m.second.used)
 			MA.Transform.push_back(CHR_MorphNode(m.second, chrname + "_TMT_" + m.second.name, chrname));
 	for (const pair <const uint32_t, CHR_Morph> &m : morphs)		// TMT del personaggio senza la mesh del volto nel CHR

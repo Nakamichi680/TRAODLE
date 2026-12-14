@@ -93,7 +93,7 @@ void RMX_Water (ifstream &rmxfile, string name, string room_name, string layer, 
 	name3.append("_waterpatch");
 	name4.append("_BOX");
 
-	// Posizione e scala (semi-dimensioni) del nodo: solo nel file FBX. Nel file MA non ci sono piu' (TRAODLI li ricava dal box)
+	// Posizione e scala (semi-dimensioni) del nodo: solo nel file FBX. Nel file MA non ci sono piu' (LEVELBUILD li ricava dal box)
 	Locator FBX_MA_Water_Locator;
 	FBX_MA_Water_Locator.parent = room_name;
 	FBX_MA_Water_Locator.layer = layer;						// Nome layer di appartenenza (solo file MA)
@@ -121,7 +121,7 @@ void RMX_Water (ifstream &rmxfile, string name, string room_name, string layer, 
 	for (const pair <const char*, int> &a : water_attributes)
 		FBX_box.int_attributes.push_back(make_pair(string(a.first), a.second));
 	Mesh MA_box = DrawBox(name4, room_name, layer, WBmin, WBmax, 0x15007BFF);
-	RMX_NodeAttributes(FBX_box, 7, full.Unknown1);											// Valori esatti per TRAODLI
+	RMX_NodeAttributes(FBX_box, 7, full.Unknown1);											// Valori esatti per LEVELBUILD
 	float rotation[3];
 	memcpy(rotation, full.null2, sizeof(rotation));
 	if (rotation[0] != 0 || rotation[1] != 0 || rotation[2] != 0)

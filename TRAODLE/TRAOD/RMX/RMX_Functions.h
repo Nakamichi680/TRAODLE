@@ -1,5 +1,6 @@
 #pragma once
 #include <map>
+#include <set>
 #include "FBX/FBX_Classes.h"
 #include "MA/MA_Classes.h"
 
@@ -17,11 +18,11 @@ void RMX_Water (ifstream &rmxfile, string name, string room_name, string layer, 
 
 void RMX_Audio_Locator (ifstream &rmxfile, string name, string room_name, string layer, ofstream &out, FBX_EXPORT &FBX, MA_EXPORT &MA);
 
-void RMX_Portal (ifstream &rmxfile, string name, string room_name, string layer, ofstream &out, FBX_EXPORT &FBX, MA_EXPORT &MA);
+void RMX_Portal (ifstream &rmxfile, string name, string room_name, string layer, ofstream &out, FBX_EXPORT &FBX, MA_EXPORT &MA, set <string> &used_names);
 
 struct RMX_MSG;
 
-string RMX_HashLabel (uint32_t hash);						// "nome (0x<hash>)" se il nome e' noto, altrimenti "0x<hash>": letto in modo esatto da TRAODLI
+string RMX_HashLabel (uint32_t hash);						// "nome (0x<hash>)" se il nome e' noto, altrimenti "0x<hash>": letto in modo esatto da LEVELBUILD
 
 string RMX_Floats (const float *values, int count);			// Valori esatti separati da spazi (MA_Float)
 

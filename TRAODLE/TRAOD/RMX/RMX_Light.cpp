@@ -81,7 +81,7 @@ void RMX_Light (ifstream &rmxfile, string name, string room_name, string layer, 
 		FBX_MA_light.rotate_flag = true;
 		FBX_MA_light.rX = rotation[0];	FBX_MA_light.rY = rotation[1];	FBX_MA_light.rZ = rotation[2];
 	}
-	RMX_NodeAttributes(FBX_MA_light, 1, rmx_light.Light_ID);								// Valori esatti per TRAODLI (colore 0-255)
+	RMX_NodeAttributes(FBX_MA_light, 1, rmx_light.Light_ID);								// Valori esatti per LEVELBUILD (colore 0-255)
 	float color[3] = {rmx_light.R, rmx_light.G, rmx_light.B};
 	FBX_MA_light.string_attributes.push_back(make_pair(string("lightColor"), RMX_Floats(color, 3)));
 	FBX_MA_light.string_attributes.push_back(make_pair(string("lightRadius"), RMX_Floats(&rmx_light.intRadius, 2)));

@@ -134,7 +134,7 @@ static string EVX_Hash (uint32_t hash)					// Nome dell'hash (dizionario degli s
 
 /*------------------------------------------------------------------------------------------------------------------
 Esporta gli Object Template e i template delle porte del file EVX (dopo i gruppi di eventi, vedi EVX_Struct.h) in
-\NOMELIVELLO\Scripts\<NOME>_TEMPLATES.txt, con tutti i campi: TRAODLI ricostruisce questa parte del file da qui.
+\NOMELIVELLO\Scripts\<NOME>_TEMPLATES.txt, con tutti i campi: LEVELBUILD ricostruisce questa parte del file da qui.
 Una riga "chiave valore" per campo; le animazioni sono NOME(0xHASH) (vale l'hash, il nome e' quello dei CAL del
 livello), 0 = nessuna; i float hanno il testo esatto; le stringhe con byte residui dopo il terminatore hanno anche la
 riga <campo>Raw con i 32 bytes in esadecimale.

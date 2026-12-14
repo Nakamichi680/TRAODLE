@@ -112,6 +112,8 @@ void ZONE_NoteSlotGroup (unsigned int slot, const string &group);		// Gruppo del
 const map <unsigned int, string> &ZONE_SlotGroups ();
 void ZONE_NoteFake (const PRJ_FAKE &fake);								// Fake letto dal file zona: va nel progetto (righe "fake"), non nella scena
 const vector <PRJ_FAKE> &ZONE_Fakes ();
+void ZONE_NoteBackground (const string &mesh);						// Mesh di stanza enorme (cielo, sfondo: box oltre 20000 unita'): nel progetto e' una mesh statica "Don't clip" (il build la mette intera in ogni stanza che tocca)
+const vector <string> &ZONE_BackgroundMeshes ();
 
 bool ZONE_Read_Instances (string filename, FBX_EXPORT &FBX, MA_EXPORT &MA);
 

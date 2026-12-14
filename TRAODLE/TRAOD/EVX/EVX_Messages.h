@@ -4,7 +4,7 @@
 /*------------------------------------------------------------------------------------------------------------------
 Messaggi del sistema di messaggistica della mappa (enum NM_* di Tools\Exporter\map_msg.h, nello stesso ordine) con la
 descrizione originale. "script X:" indica la funzione degli script SCX chiamata dal messaggio.
-File condiviso con TRAODLI (copia identica): l'indice nella tabella e' il valore del messaggio.
+File condiviso con LEVELBUILD (copia identica): l'indice nella tabella e' il valore del messaggio.
 ------------------------------------------------------------------------------------------------------------------*/
 static const struct EVX_MESSAGE_NAME { const char *name, *description; } EVX_Messages[] = {
 	{"NM_INIT", "script OnInit: One time node init"},

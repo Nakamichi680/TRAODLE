@@ -443,6 +443,7 @@ public:
 	string specular;									// Texture envelope (per Arnold) / specular (per Phong)
 	string reflection;									// Texture envelope (per Phong)
 	string emissive;									// Texture per effetto glow
+	bool self_illum = false;							// Arnold: emette la diffuse (color) pesata con l'alfa di emissive
 	string displacement;								// Texture per effetto fur
 	float metalness = 0.3f;
 	float specular_color_R = 1;							// Colore riflesso 0-1 (solo Arnold, in Phong indica specular)

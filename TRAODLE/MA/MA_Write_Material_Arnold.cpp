@@ -114,6 +114,11 @@ void MA_Write_Material_Arnold(unsigned int m, MA_EXPORT &MA)		// DA SISTEMARE
 			out << "connectAttr \"" << mat.name << "aiNegate.out\" \"" << mat.name << ".base_color\";\n";
 			out << "connectAttr \"" << mat.name << "aiNegate.msg\" \":defaultRenderUtilityList1.u\" -na;\n";
 		}
+		if (mat.self_illum && mat.Blend == Material::BLEND::NORMAL)			// Autoilluminazione (personaggi)
+		{
+			out << "connectAttr \"" << mat.color << ".oc\" \"" << mat.name << ".emission_color\";\n";
+			out << "connectAttr \"" << mat.emissive << ".oa\" \"" << mat.name << ".emission\";\n";
+		}
 		if (!mat.specular.empty())											// Specular map
 		{
 			out << "connectAttr \"" << mat.specular << ".oa\" \"" << mat.name << ".specular\";\n";

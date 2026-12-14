@@ -10,7 +10,7 @@ string AOD_TemplateName (unsigned int index, unsigned int nTemplates);	// Object
 string AOD_ScriptName (unsigned int index, unsigned int nScripts);	// Script del livello corrente, se il livello ne ha nScripts
 const map <uint32_t, string> &AOD_NodeNames ();						// Tutti i nomi dei nodi e delle stanze (hash -> nome)
 const map <uint32_t, string> &AOD_EventNames ();					// Tutti i nomi dei gruppi di eventi (hash -> nome)
-void AOD_AddLevelNames (const vector <string> &strings);			// Stringhe del reGMX_filelist (TRAODLI) per gli hash che il dizionario non conosce
+void AOD_AddLevelNames (const vector <string> &strings);			// Stringhe del reGMX_filelist (LEVELBUILD) per gli hash che il dizionario non conosce
 string AOD_MayaName (string name);
 
 class AOD_Effect {														// Template di un effetto di WorldEdit (effects.fsc)

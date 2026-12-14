@@ -77,7 +77,7 @@ bool Export_GMX ()
 		}
 	}
 
-	if (hiddenfilefound)		// GMX scritto da TRAODLI: il reGMX_filelist contiene anche tutte le stringhe convertite in hash nei file del livello
+	if (hiddenfilefound)		// GMX scritto da LEVELBUILD: il reGMX_filelist contiene anche tutte le stringhe convertite in hash nei file del livello
 		AOD_AddLevelNames(filenames);
 
 	if (hiddenfilefound)

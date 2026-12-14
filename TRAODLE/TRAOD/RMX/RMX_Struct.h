@@ -260,8 +260,10 @@ struct RMX_OBJECT		// SIZE: 528 bytes + coda [SRC: tagMAP_OBJNODE]
 										//		(log: "Exporting Object Template : Lara Drawer", ...; 34 livelli su 34). I nomi dei
 										//		template non sono nel GMX (solo residui di memoria nel padding del file EVX) [SRC: TemplateKey]
 	uint32_t nMessages;					// [OK] Numero di RMX_MSG in coda al nodo (0-10) [SRC: uint16 nEventBindings + uint16 Strength (0)]
-	char null4[24];						// [OK] Sempre 0 [SRC: InitialStrength, Weight, PuzzleCount, RockX, RockY, VelScale, pAO,
-										//		pTrig, drawOverride: copiati dal template o runtime]
+	char null4[20];						// [OK] Sempre 0 [SRC: InitialStrength, Weight, PuzzleCount, RockX, RockY, VelScale, pAO,
+										//		pTrig: copiati dal template o runtime]
+	uint32_t DrawOverride;				// [SRC: drawOverride, +0x18C] Sempre 0 nei livelli originali. Bit 2 = l'oggetto usa le luci dinamiche della
+										//		stanza invece delle sue 3 luci + ambientale (SYS_DRAW_BUFFER::AddAnimMesh, flag &2). Altri bit non studiati
 	uint16_t null5;						// [OK] Sempre 0 [SRC: frameTick, charPad]
 	uint16_t absDBKey;					// [SRC: absDBKey] Chiave nel database degli oggetti (0-606, 0 in 725 oggetti, piu' frequente 160)
 	uint32_t null6;						// [OK] Sempre 0 [SRC: collPhysics]
@@ -568,7 +570,7 @@ struct RMX_PORTAL			// SIZE: 112 bytes
 	float null1;						// [GARBAGE] Spesso 1.0 ma anche puntatori di stack (0x0012F470) e 0xFFFFFFFF
 	char null2[28];						// [GARBAGE] Puntatori di stack/eseguibile e float residui di calcoli
 	uint32_t Unknown4;					// [OK] Direzione della normale del portale: 0/1 = +-X, 2/3 = +-Y, 4/5 = +-Z (orizzontale), = faccia del box
-										//		della stanza su cui giace (TRAODLI: RMX_AutoPortal). Non letto dal disegno del PC (SYS_DRAW_CRP::Calculate).
+										//		della stanza su cui giace (LEVELBUILD: RMX_AutoPortal). Non letto dal disegno del PC (SYS_DRAW_CRP::Calculate).
 										//		I valori compaiono sempre in coppie di pari frequenza (le due facce dello stesso portale)
 	float v0_X;							// [OK] Coordinata X del vertice 0 del rettangolo del portale
 	float v0_Y;							// [OK] Coordinata Y del vertice 0 del rettangolo del portale

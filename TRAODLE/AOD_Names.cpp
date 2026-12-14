@@ -148,7 +148,7 @@ const map <uint32_t, string> &AOD_EventNames ()
 
 
 /*------------------------------------------------------------------------------------------------------------------
-Stringhe del file nascosto reGMX_filelist di un GMX scritto da TRAODLI: ogni stringa e' esattamente quella di cui il
+Stringhe del file nascosto reGMX_filelist di un GMX scritto da LEVELBUILD: ogni stringa e' esattamente quella di cui il
 gioco contiene l'hash (gia' in maiuscolo dove la regola lo richiede), quindi hash = GetHashValue(stringa) per nodi,
 stanze, mesh e gruppi di eventi. Vengono aggiunte solo per gli hash che il dizionario non conosce: i nomi originali
 restano invariati, i nomi nuovi o modificati in Maya vengono recuperati.

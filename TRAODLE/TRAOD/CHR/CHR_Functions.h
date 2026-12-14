@@ -40,7 +40,7 @@ public:
 	mutable vector <string> targets;		// Nomi dei target
 	map <uint32_t, vector <int>> remap;	// Altri TMT dello stesso volto (Id): target del morph corrispondente ad ognuno dei loro target
 	mutable uint32_t BaseId = 0;			// TMT_HEADER.BaseId (ID della MESH2 del volto), quando applicato
-	mutable string base_fix;				// Per TRAODLI: vertici base diversi dalla MESH2 (vedi CHR_MorphNode)
+	mutable string base_fix;				// Per LEVELBUILD: vertici base diversi dalla MESH2 (vedi CHR_MorphNode)
 };
 
 
@@ -74,7 +74,7 @@ bool Export_CHR (string filename);
 int Export_SingleCHR (const string &chrpath, const string &levelfolder, int renderer);	// TRAODLE.exe --chr <file.CHR> <cartella del livello> [1|2]
 int Export_SingleCAL (const string &calpath, const string &levelfolder);	// TRAODLE.exe --cal <file.CAL> <cartella del livello>
 
-string CHR_Floats (const float *values, unsigned int n);			// Valori esatti separati da spazi (attributi per TRAODLI)
+string CHR_Floats (const float *values, unsigned int n);			// Valori esatti separati da spazi (attributi per LEVELBUILD)
 
 Transform *CHR_RootGroup (MA_EXPORT &MA, const string &chrname);	// Gruppo radice del personaggio nel file MA
 
@@ -90,7 +90,7 @@ map <uint32_t, CHR_Morph> CHR_Read_Morphs (string chrname, string preferred = ""
 
 vector <BlendShapeAnimation> CHR_Read_FacialAnimations (const CHR_Morph &morph, string chrname);
 
-Transform CHR_MorphNode (const CHR_Morph &morph, string name, string parent);		// Nodo con i dati del TMT per TRAODLI
+Transform CHR_MorphNode (const CHR_Morph &morph, string name, string parent);		// Nodo con i dati del TMT per LEVELBUILD
 
 bool CHR_Read_Skeleton (ifstream &chrfile, const CHR_HEADER &chr_header, string chrname, CHR_Skeleton &skeleton, FBX_EXPORT &FBX, MA_EXPORT &MA);
 

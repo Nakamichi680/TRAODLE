@@ -225,7 +225,7 @@ bool ZONE_ReadObjectData (ifstream &zonefile, string filename, ZONE_ObjectData &
 
 /*------------------------------------------------------------------------------------------------------------------
 Attributi di una mesh degli oggetti (ZONE_OBJECT_INFO), scritti su ogni elemento, sulla collisione e sul gruppo delle mesh
-senza geometria PC, per l'importazione (TRAODLI): meshIndex (indice della mesh nella zona: gli elementi con lo stesso
+senza geometria PC, per l'importazione (LEVELBUILD): meshIndex (indice della mesh nella zona: gli elementi con lo stesso
 indice formano una mesh), meshHash (nome noto e hash), slotMesh (posizione nella lista di comandi dello slot: il gioco
 accede alle mesh di uno slot per posizione, mapGetMeshLocalTrans), collisionMesh e collisionHash (meshIndex e hash della
 collisione legata, CollisionIndex), meshFlags (+ meshFlagsText), aliasHash (con ZONE_MESHFLAG_ALIAS), nBroken.
@@ -911,4 +911,22 @@ void ZONE_NoteFake (const PRJ_FAKE &fake)
 const vector <PRJ_FAKE> &ZONE_Fakes ()
 {
 	return exported_fakes;
+}
+
+
+/*------------------------------------------------------------------------------------------------------------------
+Mesh di stanza con il box enorme (cupole del cielo: una copia in ogni stanza negli originali), per le righe "static" del progetto con il flag
+"Don't clip" (Export_LevelProject).
+------------------------------------------------------------------------------------------------------------------*/
+static vector <string> background_meshes;
+
+void ZONE_NoteBackground (const string &mesh)
+{
+	background_meshes.push_back(mesh);
+}
+
+
+const vector <string> &ZONE_BackgroundMeshes ()
+{
+	return background_meshes;
 }

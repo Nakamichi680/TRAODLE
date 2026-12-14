@@ -5,7 +5,7 @@
 
 /*------------------------------------------------------------------------------------------------------------------
 Testo di un float che, riletto come float, restituisce esattamente lo stesso valore: 7 cifre significative come il
-resto delle scene quando bastano, altrimenti 8 o 9 (TRAODLI ricostruisce i file del gioco da questi valori).
+resto delle scene quando bastano, altrimenti 8 o 9 (LEVELBUILD ricostruisce i file del gioco da questi valori).
 ------------------------------------------------------------------------------------------------------------------*/
 string MA_Float (float value)
 {

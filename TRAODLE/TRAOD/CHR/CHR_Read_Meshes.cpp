@@ -58,7 +58,7 @@ Legge strip ed elementi di una mesh (MESH1 o MESH2) e crea una Mesh per ogni ele
 dello scheletro. I vertici in ingresso sono gia' nella posa di bind (coordinate del mondo).
 Se target_names non e' vuoto i vertici contengono gli offset dei blend shapes, che vengono aggiunti ad ogni Mesh.
 Se parent non e' vuoto le Mesh sono figlie di quel gruppo, senza skinning (MESH2 dei nodi agganciati: vertici locali).
-Ogni Mesh riceve gli attributi per TRAODLI: quelli della mesh del CHR (attributes, chrMeshId = id) piu' chrElement,
+Ogni Mesh riceve gli attributi per LEVELBUILD: quelli della mesh del CHR (attributes, chrMeshId = id) piu' chrElement,
 chrMaterial e chrVertices (indice nel CHR di ogni vertice della Mesh: ricostruisce i vertici condivisi ed il loro ordine).
 ------------------------------------------------------------------------------------------------------------------*/
 bool ReadElements (ifstream &chrfile, const vector <CHR_Vertex> &vertices, string basename, string chrname, const CHR_Skeleton &skeleton, const vector <string> &target_names, const vector <pair <string, int>> &attributes, uint32_t id, FBX_EXPORT &FBX, MA_EXPORT &MA, string parent = "")
@@ -256,7 +256,7 @@ bool CHR_Read_Meshes (ifstream &chrfile, const CHR_HEADER &chr_header, string ch
 	}
 	stringstream mesh1_name;
 	mesh1_name << chrname << "_MESH1";
-	vector <pair <string, int>> attributes1;						// Attributi per TRAODLI (vedi ReadElements)
+	vector <pair <string, int>> attributes1;						// Attributi per LEVELBUILD (vedi ReadElements)
 	attributes1.push_back(make_pair(string("chrMesh"), 0));			// 0 = MESH1, m + 1 = MESH2 m
 	attributes1.push_back(make_pair(string("chrMeshVertices"), (int)chr_mesh1_header.nVertices));
 	if (!ReadElements(chrfile, vertices, mesh1_name.str(), chrname, skeleton, no_targets, attributes1, chr_mesh1_header.ID, FBX, MA))
@@ -341,7 +341,7 @@ bool CHR_Read_Meshes (ifstream &chrfile, const CHR_HEADER &chr_header, string ch
 						if (fabs(w.z) < 1e-5f) w.z = 0;
 						vertices2[v].morph.push_back(w);
 					}
-				// Per TRAODLI: vertici base del TMT diversi dalla MESH2 oltre la quantizzazione (posizione 1/32, normale
+				// Per LEVELBUILD: vertici base del TMT diversi dalla MESH2 oltre la quantizzazione (posizione 1/32, normale
 				// normalizzata 0.02; in 68 TMT su 129 fino a 1.17 unita'): differenze nello spazio della bone (CHR_MorphNode)
 				morph->second.base_fix.clear();
 				for (unsigned int v = 0; v < raw2.size(); v++)
@@ -374,7 +374,7 @@ bool CHR_Read_Meshes (ifstream &chrfile, const CHR_HEADER &chr_header, string ch
 			msg(msg::TGT::FILE_CONS, msg::TYP::ERR) << "Error reading MESH2 " << m << ".";
 			return false;
 		}
-		if (FBX.Geometry.size() == first_mesh)					// MESH2 senza triangoli (ID 0 e 0 vertici in LARA*): per TRAODLI
+		if (FBX.Geometry.size() == first_mesh)					// MESH2 senza triangoli (ID 0 e 0 vertici in LARA*): per LEVELBUILD
 			if (Transform *root = CHR_RootGroup(MA, chrname))	// "indice flags ID bone animidx vertici" per ognuna
 			{
 				stringstream empty;

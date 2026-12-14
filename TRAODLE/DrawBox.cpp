@@ -89,7 +89,7 @@ Mesh DrawBox (string name, string parent, string layer, Vec3 Vmin, Vec3 Vmax, un
 
 
 // Parallelepipedo con 8 vertici condivisi (modificabile in Maya come un cubo), vertici esatti e pivot al centro: box delle
-// stanze, letti da TRAODLI come minimo e massimo dei vertici
+// stanze, letti da LEVELBUILD come minimo e massimo dei vertici
 Mesh DrawWeldedBox (string name, string parent, string layer, Vec3 Vmin, Vec3 Vmax, unsigned int VC_ARGB)
 {
 	Mesh output;

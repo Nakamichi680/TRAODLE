@@ -129,7 +129,7 @@ bool CHR_Read_Skeleton (ifstream &chrfile, const CHR_HEADER &chr_header, string 
 		joint.bindmatrix_flag = true;
 		memcpy(joint.BindMatrix, bind, sizeof(bind));
 
-		// Dati esatti della bone per TRAODLI: indice, flag (bit 0-1 esclusi: gerarchia), nome, matrice locale, inversa
+		// Dati esatti della bone per LEVELBUILD: indice, flag (bit 0-1 esclusi: gerarchia), nome, matrice locale, inversa
 		// della matrice di bind (solo se diversa dall'inversa della globale: 5% delle bones) e sfera di collisione
 		const CHR_BONE &bone = bones[b];
 		joint.int_attributes.push_back(make_pair(string("chrBone"), (int)b));

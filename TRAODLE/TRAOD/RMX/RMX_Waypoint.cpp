@@ -84,7 +84,7 @@ Costruisce il grafo dei waypoint di tutto il livello (i collegamenti possono uni
 esporta nel file MA: un gruppo con una curva lineare per ogni arco, tutte nello stesso layer. I collegamenti sono
 quasi sempre presenti in entrambe le direzioni; quelli presenti in una sola direzione vengono completati qui (attributo
 "links" dei locator gia' esportati): il gioco li completa da solo al caricamento (mapPathFinder::BindScriptFile: "Needed
-to connect") ma senza assegnare il costo dell'arco inverso, quindi TRAODLI li scrive sempre in entrambi i versi.
+to connect") ma senza assegnare il costo dell'arco inverso, quindi LEVELBUILD li scrive sempre in entrambi i versi.
 ------------------------------------------------------------------------------------------------------------------*/
 void RMX_Waypoint_Graph (const vector <RMX_WaypointInfo> &waypoints, string layer, MA_EXPORT &MA)
 {

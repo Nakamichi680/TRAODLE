@@ -12,7 +12,7 @@
 
 /*------------------------------------------------------------------------------------------------------------------
 Oggetto interattivo (RMX_OBJECT, nodo alla posizione corrente del file): locator nella stanza con posizione, rotazione e
-scala del nodo e tutti i suoi dati come attributi (valori esatti per TRAODLI): objectSlot (slot della ZONE), objectIndex
+scala del nodo e tutti i suoi dati come attributi (valori esatti per LEVELBUILD): objectSlot (slot della ZONE), objectIndex
 (Object Template), objFlags, dbKey, nElements, script, messages (messaggi ricevuti -> gruppi di eventi) e l'illuminazione
 (3 luci direzionali e luce ambientale). La geometria dell'oggetto e' nella scena della ZONE (gruppo _OBJECT_, se lo slot non
 e' vuoto): questo locator e' il nodo del file RMX.

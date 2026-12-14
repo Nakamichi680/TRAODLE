@@ -9,7 +9,7 @@ Le chiavi vengono ridotte con mathCurveKeys (scarto massimo 0.001 per traslazion
 Se facial non e' nullptr vengono animati anche i pesi del blend shape del volto (filmati: animazione facciale dell'attore).
 Se targets non e' nullptr i target dei blend shapes del personaggio vengono sostituiti con quelli delle mesh indicate
 (filmati: blend shapes del TMT del filmato); tmt (attributi di CHR_MorphNode + tmtCharacter) diventa il nodo
-<namespace>_TMT del file, letto da TRAODLI per ricostruire il TMT del filmato.
+<namespace>_TMT del file, letto da LEVELBUILD per ricostruire il TMT del filmato.
 Gli eventi dell'animazione (anim.events, anim.event_text: suoni, animazioni sovrapposte, effetti, ...) vanno sul nodo
 <namespace>_EVENTS del file (non nel riferimento): un attributo intero per tipo di evento con chiavi a gradini e
 attributi di testo.
@@ -167,7 +167,7 @@ void MA_Write_SkeletalAnimationFile (const SkeletalAnimation &anim, string refer
 			out << ";\n";
 		}
 	}
-	if (tmt)														// Dati del TMT del filmato per TRAODLI
+	if (tmt)														// Dati del TMT del filmato per LEVELBUILD
 	{
 		stringstream attributes;
 		MA_Write_Attributes(attributes, tmt->int_attributes, tmt->float_attributes, tmt->string_attributes);

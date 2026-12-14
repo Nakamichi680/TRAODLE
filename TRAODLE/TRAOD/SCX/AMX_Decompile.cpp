@@ -1463,7 +1463,16 @@ int Decompiler::Instruction (int i, int to, State &st, int indent)
 		{
 			string text = name + "(";
 			for (unsigned int k = 0; k < args.size(); k++)
-				text += (k ? ", " : "") + ArgText(args[k], "N" + to_string(p0), k);
+			{
+				// Il secondo argomento di Say e le risposte di GetChoice sono (frase << 16) | testo: sempre in esadecimale a 8 cifre (0 = fine elenco di GetChoice)
+				ExprP u = Use(args[k]);
+				bool hexa = (name == "Say" && k == 1) || (name == "GetChoice" && !(u->isConst && u->value == 0));
+				text += (k ? ", " : "");
+				if (hexa && u->isConst && !u->isHeap)
+					text += "0x" + Hex((uint32_t)u->value, 8);
+				else
+					text += ArgText(args[k], "N" + to_string(p0), k);
+			}
 			e = Atom(text + ")");
 			if (name == "floatcmp" && args.size() == 2)
 			{

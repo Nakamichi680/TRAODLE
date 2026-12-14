@@ -142,6 +142,9 @@ bool ZONE_Read_Rooms (string filename, vector <RoomInfo> RMX_Rooms, FBX_EXPORT &
 				continue;
 			}
 
+			if (max(BBmax.x - BBmin.x, max(BBmax.y - BBmin.y, BBmax.z - BBmin.z)) > 20000)		// Cielo o sfondo: nel progetto "Don't clip"
+				ZONE_NoteBackground(element.name);
+
 			// Aggiunta collegamento a materiale
 			ssmaterial << AOD_IO.levelname << "_" << zonename << "_Material_" << zone_mesh_element.Material_Ref;
 			element.material_name = ssmaterial.str();

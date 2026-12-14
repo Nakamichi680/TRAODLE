@@ -467,7 +467,7 @@ public:
 	string tmt;								// TMT applicato al volto (vuoto se nessuno)
 	vector <Mesh> meshes;					// Mesh con il blend shape (target del TMT applicato)
 	vector <BlendShapeAnimation> anims;		// Sequenze facciali (file TMS e ".3") del TMT applicato
-	Transform node;							// Dati del TMT applicato per TRAODLI (CHR_MorphNode)
+	Transform node;							// Dati del TMT applicato per LEVELBUILD (CHR_MorphNode)
 };
 
 

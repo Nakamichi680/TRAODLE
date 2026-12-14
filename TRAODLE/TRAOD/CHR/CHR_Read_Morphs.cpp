@@ -236,7 +236,7 @@ vector <BlendShapeAnimation> CHR_Read_FacialAnimations (const CHR_Morph &morph, 
 
 
 /*------------------------------------------------------------------------------------------------------------------
-Nodo con i dati del TMT applicato al volto che non stanno nel blend shape, per TRAODLI (writer del TMT): transform senza
+Nodo con i dati del TMT applicato al volto che non stanno nel blend shape, per LEVELBUILD (writer del TMT): transform senza
 geometria con gli attributi
 	tmtName		nome del file TMT (es. "LARA", "LARA_CS_1_22D")
 	tmtId		TMT_HEADER.Id ("0x%08X": hash del nome unico del morph, nome non noto)
@@ -246,7 +246,7 @@ geometria con gli attributi
 				differenze di posizione e normale (6 float, spazio della bone): base del TMT = vertice della mesh + differenza
 Le posizioni dei target sono gli offset del blend shape. Il gioco non legge le normali dei target e le UV del TMT
 (DrawChar_StreamVectors_Morph_Char in TRAOD_P4.exe: posizione = base + somma dei pesi per gli offset, normale della base,
-UV dalla mesh del CHR), che TRAODLI ricalcola.
+UV dalla mesh del CHR), che LEVELBUILD ricalcola.
 ------------------------------------------------------------------------------------------------------------------*/
 Transform CHR_MorphNode (const CHR_Morph &morph, string name, string parent)
 {

@@ -143,7 +143,7 @@ bool CHR_Read_Attachments (ifstream &chrfile, const CHR_HEADER &chr_header, stri
 			RA.m30 = RA.m31 = RA.m32 = 0;
 			mathMatrixDecompose(RA, &tr, &rot, &sc);
 			t.rotate_axis = rot;
-			// Dati esatti per TRAODLI: indice del nodo, voce del gruppo, flag, nome, quaternione e rotate axis (se non e'
+			// Dati esatti per LEVELBUILD: indice del nodo, voce del gruppo, flag, nome, quaternione e rotate axis (se non e'
 			// esattamente l'identita')
 			t.int_attributes.push_back(make_pair(string("chrAttach"), (int)skeleton.attachments.size()));
 			t.int_attributes.push_back(make_pair(string("chrAttachSlot"), slot));

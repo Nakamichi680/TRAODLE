@@ -6,7 +6,7 @@
 #include "Misc_Functions.h"
 
 
-void RMX_Portal (ifstream &rmxfile, string name, string room_name, string layer, ofstream &out, FBX_EXPORT &FBX, MA_EXPORT &MA)
+void RMX_Portal (ifstream &rmxfile, string name, string room_name, string layer, ofstream &out, FBX_EXPORT &FBX, MA_EXPORT &MA, set <string> &used_names)
 {
 	RMX_PORTAL rmx_portal;
 	Vec3 v0, v1, v2, v3;
@@ -51,8 +51,11 @@ void RMX_Portal (ifstream &rmxfile, string name, string room_name, string layer,
 
 	// Creazione mesh rettangolo del portale
 	stringstream temp;
-	temp << name << "_TO_ROOM_" << rmx_portal.DestRoom;
-	Mesh output = DrawRectangle(temp.str(), room_name, layer, v0, v1, v2, v3, 0x3FD400C7);
+	temp << name << "_TO_" << rmx_portal.DestRoom;											// Nome PORTAL_ROOM_<partenza>_TO_<arrivo>: un secondo portale tra le stesse stanze prende _2, _3, ...
+	string unique = temp.str();
+	for (int k = 2; !used_names.insert(unique).second; k++)
+		unique = temp.str() + "_" + to_string(k);
+	Mesh output = DrawRectangle(unique, room_name, layer, v0, v1, v2, v3, 0x3FD400C7);
 	output.int_attributes.push_back(make_pair(string("rmxType"), 4));							// Portale (non e' un nodo: blocco RMX_PORTAL)
 	output.int_attributes.push_back(make_pair(string("destRoom"), (int)rmx_portal.DestRoom));
 	output.int_attributes.push_back(make_pair(string("portalAxis"), (int)rmx_portal.Unknown4));	// Normale: 0/1 = +-X, 2/3 = +-Y, 4/5 = +-Z
